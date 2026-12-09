@@ -21,6 +21,7 @@ from typing import Any
 import requests
 import yaml
 from flask import Flask, jsonify, request, send_from_directory
+from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = Path(os.environ.get("PROMPTME_CONFIG", BASE_DIR / "config.yaml"))
@@ -508,17 +509,70 @@ app = Flask(__name__, static_folder=str(BASE_DIR / "static"), static_url_path="/
 MASK = "••••••••"
 
 
+SECURITY_KEYS = ("admin_password_hash", "protect_scope")
+
+
+def _password_state() -> dict:
+    """Where the password comes from and what it protects. The environment variable wins over Settings."""
+    env_pw = os.environ.get("PROMPTME_ADMIN_PASSWORD")
+    if env_pw:
+        return {"source": "env", "scope": "all", "check": lambda pw: pw == env_pw}
+    st = read_settings()
+    h = st.get("admin_password_hash")
+    if h:
+        return {"source": "settings", "scope": st.get("protect_scope", "settings"),
+                "check": lambda pw: check_password_hash(h, pw)}
+    return {"source": None, "scope": None, "check": None}
+
+
+def _is_settings_route(path: str, method: str) -> bool:
+    return path.startswith(("/settings", "/api/settings", "/api/security")) or \
+        (path == "/api/rehearse" and method == "POST")
+
+
 @app.before_request
-def _protect_settings():
-    """Optional: set PROMPTME_ADMIN_PASSWORD to password-protect the whole app (any username)."""
-    pw = os.environ.get("PROMPTME_ADMIN_PASSWORD")
-    if not pw:
+def _protect():
+    """Password protection: set it on the Settings page (stored hashed), or with PROMPTME_ADMIN_PASSWORD."""
+    st = _password_state()
+    if not st["check"]:
         return None
-    # Protects every page and API route: /api/attack spends the configured API keys.
+    if st["scope"] != "all" and not _is_settings_route(request.path, request.method):
+        return None
     auth = request.authorization
-    if not auth or auth.password != pw:
-        return ("PromptMe Gate is password protected", 401, {"WWW-Authenticate": 'Basic realm="PromptMe Gate"'})
+    if not auth or not st["check"](auth.password or ""):
+        return ("PromptMe Gate is password protected. Use any username and the password set in Settings.", 401,
+                {"WWW-Authenticate": 'Basic realm="PromptMe Gate"'})
     return None
+
+
+@app.get("/api/security")
+def get_security():
+    st = _password_state()
+    return jsonify({"has_password": bool(st["check"]), "source": st["source"],
+                    "scope": st["scope"] or read_settings().get("protect_scope", "settings")})
+
+
+@app.post("/api/security")
+def set_security():
+    """Set, change or remove the password. Reaching this route already required the current password."""
+    if os.environ.get("PROMPTME_ADMIN_PASSWORD"):
+        return jsonify({"ok": False, "error": "The password is set by the PROMPTME_ADMIN_PASSWORD environment "
+                                              "variable and can't be changed here."}), 400
+    body = request.get_json(force=True) or {}
+    data = read_settings()
+    if body.get("remove"):
+        data.pop("admin_password_hash", None)
+    elif body.get("password") is not None:
+        pw = str(body["password"])
+        if len(pw) < 8:
+            return jsonify({"ok": False, "error": "Use at least 8 characters."}), 400
+        if pw != str(body.get("confirm", "")):
+            return jsonify({"ok": False, "error": "The two passwords don't match."}), 400
+        data["admin_password_hash"] = generate_password_hash(pw)
+    if body.get("scope") in ("settings", "all"):
+        data["protect_scope"] = body["scope"]
+    write_settings(data)
+    return jsonify({"ok": True})
 
 
 @app.get("/")
@@ -757,6 +811,8 @@ def probe():
 @app.get("/api/settings/export")
 def export_settings():
     data = read_settings()
+    for k in SECURITY_KEYS:
+        data.pop(k, None)
     for t in data.get("targets", {}).values():
         t.pop("api_key", None)
     resp = jsonify(data)
@@ -772,6 +828,10 @@ def import_settings():
         key = current.get("targets", {}).get(tid, {}).get("api_key")
         if key and not t.get("api_key"):
             t["api_key"] = key
+    for k in SECURITY_KEYS:  # an imported file never changes this laptop's password
+        data.pop(k, None)
+        if k in current:
+            data[k] = current[k]
     write_settings(data)
     return jsonify({"ok": True})
 

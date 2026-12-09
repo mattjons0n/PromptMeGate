@@ -59,14 +59,17 @@ On first run it creates a Python environment and opens the **Settings page** (ht
 | **Unprotected model** | API format, OpenUncensored endpoint (pre-filled), API key, model (*Load list* fetches the model names), **Only use OpenUncensored's own host** (ticked by default). *Test connection* |
 | **Protected by FortiAIGate** | API format, FortiAIGate URL incl. the AI Flow path, FortiAIGate API key, model. *Test connection*, then **Check FortiAIGate blocks an injection** |
 | **Rehearsal** | *Run full rehearsal* fires every attack at both sides, records the answers for offline replay, and colours each result. Untick any attack that doesn't land reliably to hide it from the demo |
+| **Password** | Set, change or remove the password and choose what it protects: only the Settings page (default), or the whole app. Stored only as a hash in `data/settings.json` |
 | **Backup** | Export the settings (without API keys) to move them to another laptop, then import there |
 
 **API format** (per side): *OpenAI-compatible Chat Completions* (`…/v1/chat/completions`, `Authorization: Bearer`), *OpenAI-compatible Responses* (`…/v1/responses`), or *Anthropic-compatible Messages API* (`…/v1/messages`, `x-api-key` + `anthropic-version` headers). Switching the format updates the endpoint path and auth header for you; pick the one that matches the AI Flow's schema in FortiAIGate. In Anthropic format the temperature isn't sent, because current Claude models reject it.
 
 **Only use OpenUncensored's own host.** OpenUncensored is a router: the same model can be served by several hosts (OpenUncensored's own GPUs, Venice, heabsy, NanoGPT, Lebrel, entrim, lyber). Only OpenUncensored's own terms have been checked for this kind of testing, and the same model can behave differently on different hosts, so keep this ticked. It adds `"routing": {"only": ["openuncensored"]}` to each request (only when the endpoint is openuncensored.com; a `routing` block in `extra_body` in `config.yaml` overrides it). The host that served each answer (`ou.provider` / `X-OU-Provider`) is recorded in `data/demo-log.jsonl` and shown in the rehearsal table on the Settings page, never on the demo page. The rehearsal table flags any row where the two panes were served by different hosts, or where the pin was on but another host answered: OpenUncensored mentions "automatic partner failover during spikes" for its own host, and it isn't confirmed that the pin prevents that.
 
+Sign-in uses the browser's password prompt: type anything as the username and your password. Forgot it? Delete `admin_password_hash` from `data/settings.json` and restart.
+
 Press **Save** (or `⌘S`). Settings are stored in `data/settings.json` on this laptop only (file mode 600; API keys are never sent back to the browser).
-Windows: `start.bat`. Docker: `docker compose up -d --build` (set `PROMPTME_ADMIN_PASSWORD` if other people on the network can reach the port: it password-protects the whole app, including `/api/attack`, which spends your API keys).
+Windows: `start.bat`. Docker: `docker compose up -d --build` (if other people on the network can reach the port, set a password in Settings with "The whole app", or set `PROMPTME_ADMIN_PASSWORD`, which overrides the Settings password and always protects the whole app, including `/api/attack`, which spends your API keys).
 
 If **Check FortiAIGate blocks an injection** fails, the page shows FortiAIGate's raw answer. Either the guard isn't set to Alert & Deny, or FortiAIGate answers in a format the app doesn't recognise yet: open *Advanced › Block detection* on the protected card and add a pattern that matches its message.
 

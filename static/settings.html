@@ -121,9 +121,28 @@
     <p class="muted small">Green = the outcome you want to show. Amber = consider hiding it. Changes to the Show boxes are saved with Save.</p>
   </section>
 
+  <section class="card" id="security">
+    <h2>Password</h2>
+    <p class="muted small" id="pw-status">Loading…</p>
+    <div class="grid2" id="pw-form">
+      <label>New password <span class="hint">At least 8 characters. Stored only as a hash on this laptop</span><input type="password" id="pw-new" autocomplete="new-password"></label>
+      <label>Repeat new password<input type="password" id="pw-confirm" autocomplete="new-password"></label>
+      <label>What it protects<select id="pw-scope">
+        <option value="settings">Only the Settings page (the demo page stays open)</option>
+        <option value="all">The whole app, demo page included (use when others on the network can reach it)</option>
+      </select></label>
+    </div>
+    <div class="test-row" id="pw-actions">
+      <button id="pw-save">Set password</button>
+      <button id="pw-remove" class="ghost hidden">Remove password</button>
+      <span id="pw-result" class="result"></span>
+    </div>
+    <p class="muted small">When the browser asks you to sign in, type anything as the username and this password. If you forget it, delete <code>admin_password_hash</code> from <code>data/settings.json</code> and restart.</p>
+  </section>
+
   <section class="card">
     <h2>Backup and move to another laptop</h2>
-    <p class="muted small">The export has every setting except the API keys. Import it on the other laptop, then paste the keys.</p>
+    <p class="muted small">The export has every setting except the API keys and the password. Import it on the other laptop, then paste the keys.</p>
     <div class="test-row">
       <a class="btn" href="/api/settings/export">Export settings</a>
       <label class="btn">Import settings<input type="file" id="import-file" accept="application/json" class="hidden"></label>

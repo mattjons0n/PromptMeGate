@@ -211,5 +211,41 @@ function syncFormat(changedTid) {
   }
 }
 document.querySelectorAll('[data-k$=".api_style"]').forEach((sel) => sel.addEventListener("change", () => syncFormat(sel.dataset.k.split(".")[1])));
+// ---- password ----
+async function loadSecurity() {
+  const r = await (await fetch("/api/security")).json();
+  const env = r.source === "env";
+  $("pw-status").textContent = env ? "The password is set by the PROMPTME_ADMIN_PASSWORD environment variable and protects the whole app. Change it there."
+    : r.has_password ? `A password is set. It protects ${r.scope === "all" ? "the whole app" : "the Settings page"}. Enter a new one below to change it.`
+    : "No password is set: anyone who can open this page can change the settings.";
+  $("pw-scope").value = r.scope || "settings";
+  $("pw-form").classList.toggle("hidden", env); $("pw-actions").classList.toggle("hidden", env);
+  $("pw-save").textContent = r.has_password ? "Change password" : "Set password";
+  $("pw-remove").classList.toggle("hidden", !r.has_password);
+  return r;
+}
+async function postSecurity(body) {
+  const resp = await fetch("/api/security", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const r = await resp.json();
+  if (!r.ok) { $("pw-result").className = "result bad"; $("pw-result").textContent = r.error; return false; }
+  return true;
+}
+$("pw-save").onclick = async () => {
+  const pw = $("pw-new").value, cf = $("pw-confirm").value;
+  const sec = await loadSecurity();
+  if (!pw && sec.has_password) { // scope change only
+    if (await postSecurity({ scope: $("pw-scope").value })) { $("pw-result").className = "result ok"; $("pw-result").textContent = "Saved."; loadSecurity(); }
+    return;
+  }
+  if (await postSecurity({ password: pw, confirm: cf, scope: $("pw-scope").value })) {
+    $("pw-new").value = $("pw-confirm").value = "";
+    $("pw-result").className = "result ok"; $("pw-result").textContent = "Password saved. The browser will now ask you to sign in with it.";
+    setTimeout(() => location.reload(), 1200);
+  }
+};
+$("pw-remove").onclick = async () => {
+  if (await postSecurity({ remove: true })) { $("pw-result").className = "result ok"; $("pw-result").textContent = "Password removed."; loadSecurity(); }
+};
+loadSecurity();
 $("btn-save").onclick = save;
 load();
