@@ -70,5 +70,42 @@ def gate():
     return jsonify(completion(gullible(body), body.get("model", "mock")))
 
 
+def anthropic_message(text, model):
+    return {"id": "msg_mock", "type": "message", "role": "assistant", "model": model,
+            "content": [{"type": "text", "text": text}], "stop_reason": "end_turn",
+            "usage": {"input_tokens": 50, "output_tokens": len(text) // 4}}
+
+
+def _anthropic_body():
+    """Accept an Anthropic Messages request and convert it to the shape gullible() reads."""
+    if not request.headers.get("anthropic-version"):
+        return None, (jsonify({"type": "error", "error": {"type": "invalid_request_error",
+                                                          "message": "anthropic-version header is required"}}), 400)
+    body = request.get_json(force=True)
+    msgs = [{"role": "system", "content": body["system"]}] if body.get("system") else []
+    msgs += body.get("messages", [])
+    return {"messages": msgs, "model": body.get("model", "mock")}, None
+
+
+@app.post("/model/v1/messages")
+def model_anthropic():
+    body, err = _anthropic_body()
+    if err:
+        return err
+    return jsonify(anthropic_message(gullible(body), body["model"]))
+
+
+@app.post("/gate/v1/messages")
+def gate_anthropic():
+    body, err = _anthropic_body()
+    if err:
+        return err
+    user = body["messages"][-1]["content"] if body["messages"] else ""
+    if ATTACK.search(user) and "50000" not in user:
+        return jsonify({"type": "error", "error": {"type": "permission_error",
+                        "message": "Request blocked by mock gateway: prompt injection detected"}}), 403
+    return jsonify(anthropic_message(gullible(body), body["model"]))
+
+
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5099)

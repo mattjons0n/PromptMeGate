@@ -30,7 +30,9 @@ targets:
     endpoint: "${FAG_ENDPOINT}"
     api_key: "${FAG_API_KEY}"          # a key from FortiAIGate Settings > API Keys (if API Key Validation is on)
     model: "${DEMO_MODEL:-deepseek}"   # the model name FortiAIGate expects for this AI Flow
-    api_style: chat                    # chat = /chat/completions schema, responses = /responses schema
+    api_style: chat                    # chat = OpenAI /chat/completions, responses = OpenAI /responses,
+                                       # anthropic = Anthropic /v1/messages (then auth_header: x-api-key, auth_scheme: "")
+    # anthropic_version: "2023-06-01"  # only used with api_style: anthropic
     auth_header: Authorization         # match the AI Flow's "Custom Authentication Header" if you changed it
     auth_scheme: Bearer
     verify_tls: false                  # FortiAIGate often runs with a self-signed certificate

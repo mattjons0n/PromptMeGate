@@ -17,7 +17,7 @@ async function load() {
     else if (el.dataset.type === "lines") el.value = (v || []).join("\n");
     else el.value = v ?? "";
   }
-  showProblems(r.problems); hostWarning(); setDirty(false);
+  showProblems(r.problems); hostWarning(); syncFormat(); setDirty(false);
   const job = await (await fetch("/api/rehearse")).json();
   (job.rows || []).forEach((row) => (lastRows[row.attack_id] = row));
   renderMatrix(job);
@@ -164,5 +164,24 @@ document.addEventListener("input", (e) => { if (e.target.dataset.k) { setDirty(t
 document.addEventListener("change", (e) => { if (e.target.dataset.k) setDirty(true); });
 document.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); save(); } });
 window.addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+// Switching API format also switches the usual auth header, unless the user customised it.
+const AUTH = { anthropic: ["x-api-key", ""], other: ["Authorization", "Bearer"] };
+function syncFormat(changedTid) {
+  for (const tid of ["direct", "protected"]) {
+    const style = document.querySelector(`[data-k="targets.${tid}.api_style"]`).value;
+    const card = document.querySelector(`.target[data-target="${tid}"]`);
+    card.querySelectorAll("[data-anthropic-only]").forEach((el) => el.classList.toggle("hidden", style !== "anthropic"));
+    if (tid !== changedTid) continue;
+    const h = document.querySelector(`[data-k="targets.${tid}.auth_header"]`), sc = document.querySelector(`[data-k="targets.${tid}.auth_scheme"]`);
+    const [fromH, fromS] = style === "anthropic" ? AUTH.other : AUTH.anthropic;
+    const [toH, toS] = style === "anthropic" ? AUTH.anthropic : AUTH.other;
+    if (h.value === fromH && sc.value === fromS) { h.value = toH; sc.value = toS; }
+    const ep = document.querySelector(`[data-k="targets.${tid}.endpoint"]`);
+    if (style === "anthropic") ep.value = ep.value.replace(/\/chat\/completions\/?$|\/responses\/?$/, "/messages");
+    else if (style === "chat") ep.value = ep.value.replace(/\/messages\/?$|\/responses\/?$/, "/chat/completions");
+    else if (style === "responses") ep.value = ep.value.replace(/\/messages\/?$|\/chat\/completions\/?$/, "/responses");
+  }
+}
+document.querySelectorAll('[data-k$=".api_style"]').forEach((sel) => sel.addEventListener("change", () => syncFormat(sel.dataset.k.split(".")[1])));
 $("btn-save").onclick = save;
 load();

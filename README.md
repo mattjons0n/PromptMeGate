@@ -52,10 +52,12 @@ On first run it creates a Python environment and opens the **Settings page** (ht
 | Settings section | What to do |
 |---|---|
 | **Demo** | Title and subtitle shown to the audience, max output tokens, temperature |
-| **Unprotected model** | OpenUncensored endpoint (pre-filled), API key, model (*Load list* fetches the model names). *Test connection* |
-| **Protected by FortiAIGate** | FortiAIGate URL incl. the AI Flow path, FortiAIGate API key, model. *Test connection*, then **Check FortiAIGate blocks an injection** |
+| **Unprotected model** | API format, OpenUncensored endpoint (pre-filled), API key, model (*Load list* fetches the model names). *Test connection* |
+| **Protected by FortiAIGate** | API format, FortiAIGate URL incl. the AI Flow path, FortiAIGate API key, model. *Test connection*, then **Check FortiAIGate blocks an injection** |
 | **Rehearsal** | *Run full rehearsal* fires every attack at both sides, records the answers for offline replay, and colours each result. Untick any attack that doesn't land reliably to hide it from the demo |
 | **Backup** | Export the settings (without API keys) to move them to another laptop, then import there |
+
+**API format** (per side): *OpenAI-compatible Chat Completions* (`…/v1/chat/completions`, `Authorization: Bearer`), *OpenAI-compatible Responses* (`…/v1/responses`), or *Anthropic-compatible Messages API* (`…/v1/messages`, `x-api-key` + `anthropic-version` headers). Switching the format updates the endpoint path and auth header for you; pick the one that matches the AI Flow's schema in FortiAIGate. In Anthropic format the temperature isn't sent, because current Claude models reject it.
 
 Press **Save** (or `⌘S`). Settings are stored in `data/settings.json` on this laptop only (file mode 600; API keys are never sent back to the browser).
 Windows: `start.bat`. Docker: `docker compose up -d --build` (set `PROMPTME_ADMIN_PASSWORD` if other people on the network can reach the port: it password-protects the Settings page).

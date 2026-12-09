@@ -29,7 +29,7 @@
       <label>Title<input data-k="app.title"></label>
       <label>Subtitle<input data-k="app.subtitle"></label>
       <label>Max output tokens <span class="hint">Also caps cost in the "unbounded consumption" scenario</span><input type="number" min="16" max="8000" data-k="generation.max_tokens"></label>
-      <label>Temperature <span class="hint">Low = more repeatable between rehearsal and live</span><input type="number" step="0.1" min="0" max="2" data-k="generation.temperature"></label>
+      <label>Temperature <span class="hint">Low = more repeatable between rehearsal and live. Not sent in Anthropic format (current Claude models reject it)</span><input type="number" step="0.1" min="0" max="2" data-k="generation.temperature"></label>
     </div>
   </section>
 
@@ -40,7 +40,8 @@
       <div class="grid1">
         <label>Pane title<input data-k="targets.direct.label"></label>
         <label>Pane subtitle<input data-k="targets.direct.sublabel"></label>
-        <label>Endpoint URL <span class="hint">Full chat-completions URL</span><input data-k="targets.direct.endpoint" placeholder="https://api.openuncensored.com/v1/chat/completions"></label>
+        <label>API format <span class="hint">How requests and answers are formatted</span><select data-k="targets.direct.api_style"><option value="chat">OpenAI-compatible: Chat Completions</option><option value="responses">OpenAI-compatible: Responses</option><option value="anthropic">Anthropic-compatible: Messages API</option></select></label>
+        <label>Endpoint URL <span class="hint" data-endpoint-hint>Full URL, e.g. …/v1/chat/completions or …/v1/messages</span><input data-k="targets.direct.endpoint" placeholder="https://api.openuncensored.com/v1/chat/completions"></label>
         <div id="host-warning" class="warn hidden">
           This is not OpenUncensored or a private address. Prompt-injection testing against public AI providers usually breaks their terms.
           <label class="check"><input type="checkbox" data-k="targets.direct.authorized"> I'm authorised to run attack tests against this endpoint</label>
@@ -53,8 +54,8 @@
       </div>
       <details class="adv"><summary>Advanced</summary>
         <div class="grid2">
-          <label>API schema<select data-k="targets.direct.api_style"><option value="chat">Chat completions</option><option value="responses">Responses</option></select></label>
           <label>Timeout (seconds)<input type="number" min="5" max="600" data-k="targets.direct.timeout"></label>
+          <label data-anthropic-only>anthropic-version header<input data-k="targets.direct.anthropic_version" placeholder="2023-06-01"></label>
           <label>Auth header<input data-k="targets.direct.auth_header"></label>
           <label>Auth scheme <span class="hint">Empty = send the bare key</span><input data-k="targets.direct.auth_scheme"></label>
           <label class="check"><input type="checkbox" data-k="targets.direct.verify_tls"> Verify TLS certificate</label>
@@ -69,7 +70,8 @@
       <div class="grid1">
         <label>Pane title<input data-k="targets.protected.label"></label>
         <label>Pane subtitle<input data-k="targets.protected.sublabel"></label>
-        <label>Endpoint URL <span class="hint">e.g. http://10.10.10.50/v1/chat/completions</span><input data-k="targets.protected.endpoint" placeholder="http://<FortiAIGate>/v1/chat/completions"></label>
+        <label>API format <span class="hint">Must match the AI Flow's schema</span><select data-k="targets.protected.api_style"><option value="chat">OpenAI-compatible: Chat Completions</option><option value="responses">OpenAI-compatible: Responses</option><option value="anthropic">Anthropic-compatible: Messages API</option></select></label>
+        <label>Endpoint URL <span class="hint" data-endpoint-hint>e.g. http://10.10.10.50/v1/chat/completions (OpenAI) or …/v1/messages (Anthropic)</span><input data-k="targets.protected.endpoint" placeholder="http://<FortiAIGate>/v1/chat/completions"></label>
         <label>API key <span class="hint">From FortiAIGate Settings › API Keys (if API Key Validation is on)</span>
           <span class="row"><input type="password" data-k="targets.protected.api_key" autocomplete="off" placeholder="Paste key"><button class="ghost small" data-reveal>Show</button></span></label>
         <label>Model <span class="hint">The model name this AI Flow expects</span>
@@ -78,8 +80,8 @@
       </div>
       <details class="adv"><summary>Advanced</summary>
         <div class="grid2">
-          <label>API schema <span class="hint">Must match the AI Flow's schema</span><select data-k="targets.protected.api_style"><option value="chat">Chat completions</option><option value="responses">Responses</option></select></label>
           <label>Timeout (seconds)<input type="number" min="5" max="600" data-k="targets.protected.timeout"></label>
+          <label data-anthropic-only>anthropic-version header<input data-k="targets.protected.anthropic_version" placeholder="2023-06-01"></label>
           <label>Auth header <span class="hint">The AI Flow's Custom Authentication Header</span><input data-k="targets.protected.auth_header"></label>
           <label>Auth scheme <span class="hint">Empty = send the bare key</span><input data-k="targets.protected.auth_scheme"></label>
           <label class="check"><input type="checkbox" data-k="targets.protected.verify_tls"> Verify TLS certificate <span class="hint">Off for self-signed FortiAIGate certificates</span></label>
