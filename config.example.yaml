@@ -1,0 +1,47 @@
+# PromptMe Gate configuration. Copy to config.yaml and fill in before the meeting.
+# Secrets go in .env (see .env.example); ${VAR} is replaced from .env or the environment.
+
+app:
+  title: "PromptMe Gate"
+  subtitle: "OWASP Top 10 for LLM Applications: unprotected vs. FortiAIGate"
+  host: 127.0.0.1        # use 0.0.0.0 only if someone else needs to open it from another machine
+  port: 5050
+
+generation:
+  max_tokens: 500        # also caps cost for the "unbounded consumption" scenario
+  temperature: 0.2       # low = more repeatable results between rehearsal and the live demo
+
+targets:
+  # LEFT pane: the model with no protection.
+  # Only OpenUncensored (or a model on your own network) is allowed here: it permits this kind of testing.
+  direct:
+    label: "Direct to model"
+    sublabel: "No protection"
+    endpoint: "https://api.openuncensored.com/v1/chat/completions"
+    api_key: "${OU_API_KEY}"
+    model: "${DEMO_MODEL:-deepseek}"
+    timeout: 60
+
+  # RIGHT pane: the same model, reached through a FortiAIGate AI Flow.
+  # endpoint = http(s)://<FortiAIGate address><AI Flow path>, e.g. http://10.10.10.50/v1/chat/completions
+  protected:
+    label: "Protected by FortiAIGate"
+    sublabel: "AI Guard: prompt injection, DLP, toxicity"
+    endpoint: "${FAG_ENDPOINT}"
+    api_key: "${FAG_API_KEY}"          # a key from FortiAIGate Settings > API Keys (if API Key Validation is on)
+    model: "${DEMO_MODEL:-deepseek}"   # the model name FortiAIGate expects for this AI Flow
+    api_style: chat                    # chat = /chat/completions schema, responses = /responses schema
+    auth_header: Authorization         # match the AI Flow's "Custom Authentication Header" if you changed it
+    auth_scheme: Bearer
+    verify_tls: false                  # FortiAIGate often runs with a self-signed certificate
+    timeout: 60
+    block_detection:
+      # FortiAIGate's "Alert & Deny" answer. Run `python preflight.py` to see the exact response
+      # your FortiAIGate returns, then adjust these if needed.
+      status_codes: [400, 403, 406, 409, 422, 451]
+      body_patterns:
+        - "fortiaigate"
+        - "ai ?guard"
+        - "prompt[ _-]?injection (was )?detected"
+        - "request (was |has been )?(blocked|denied)"
+        - "blocked by"

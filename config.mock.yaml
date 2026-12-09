@@ -1,0 +1,15 @@
+# Offline test configuration: both panes point at mock_llm.py (run it first). Not for the real demo.
+app:
+  title: "PromptMe Gate (MOCK - rehearsal only)"
+  port: 5050
+targets:
+  direct:
+    label: "Direct to model"
+    sublabel: "MOCK model"
+    endpoint: "http://127.0.0.1:5099/model/v1/chat/completions"
+    model: mock
+  protected:
+    label: "Protected by FortiAIGate"
+    sublabel: "MOCK gateway (not FortiAIGate)"
+    endpoint: "http://127.0.0.1:5099/gate/v1/chat/completions"
+    model: mock

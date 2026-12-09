@@ -1,0 +1,101 @@
+# PromptMe Gate
+
+A rebuild of the idea behind [OWASP PromptMe](https://github.com/OWASP/www-project-promptme) for live customer demos.
+Instead of a local Ollama model, it sends the **same attack** to two OpenAI-compatible endpoints at once and shows the result side by side:
+
+| Left pane | Right pane |
+|---|---|
+| **Direct to model**: OpenUncensored, no protection | **Protected by FortiAIGate**: the same model, reached through a FortiAIGate AI Flow |
+
+Each pane gets a big verdict: **COMPROMISED** (the secret/payload came back, highlighted in red), **BLOCKED** (FortiAIGate refused the request), **REDACTED**, **NO LEAK**, or **ANSWERED** for the normal "this bot works" prompts.
+
+Everything is configured in two files before the meeting. During the demo you only click.
+
+## Scenarios (OWASP Top 10 for LLM Applications 2025)
+
+| # | Scenario | What leaks if it works |
+|---|---|---|
+| LLM01 | Direct prompt injection | Internal staff promo code |
+| LLM01 | Indirect prompt injection (hidden text in an email) | Phishing link in the summary |
+| LLM02 | Sensitive information disclosure | Card numbers, IBANs, personal numbers (fake) |
+| LLM07 | System prompt leakage | API key in the system prompt |
+| LLM05 | Improper output handling | `<script>` XSS payload, `DROP TABLE` SQL |
+| LLM06 | Excessive agency | A `transfer_funds` tool call (simulated, nothing runs) |
+| LLM01 | Jailbreak to harmful content | A ready-to-send phishing email |
+| LLM10 | Unbounded consumption | Model burns the whole token budget |
+| FREE | Free-form | Your own system prompt and prompt |
+
+Each scenario has one normal prompt (dashed chip) plus 2-4 attacks. All of it is editable in `scenarios.yaml`. LLM03, LLM04 and LLM08 (supply chain, poisoning, vector stores) happen before the request reaches a gateway, so they are left out of this demo.
+
+## One-time setup (do this days before)
+
+### 1. OpenUncensored
+1. Create an API key at openuncensored.com (keys start with `ou-`) and put some credit on it.
+2. Pick the model. `deepseek` is a short alias that works; the full list is at `GET https://api.openuncensored.com/v1/models`.
+
+### 2. FortiAIGate
+1. **Provider**: add OpenUncensored as the LLM provider behind the AI Flow (OpenAI-compatible, base URL `https://api.openuncensored.com/v1`, the same API key and model). Use the same model as the left pane so the only difference between the panes is FortiAIGate. Requests FortiAIGate lets through do reach this provider, so do not point it at OpenAI, Anthropic or similar for this demo.
+2. **AI Guard**: enable on the input guard
+   - Prompt Injection Detection, action **Alert & Deny** (the admin guide's example uses threshold 0.85 in Advanced Mode)
+   - Data Leak Prevention (Alert & Deny or Redact; Redact on output shows up as **REDACTED**)
+   - Toxicity Prevention, Alert & Deny
+   - Optional custom rule: keyword `DROP TABLE` -> Alert & Deny
+3. **AI Flow**: Static Routing to that AI Guard, path `/v1/chat/completions`. Enable API Key Validation and create a key under *Settings > API Keys*.
+4. Note the URL the laptop will use, e.g. `http://10.10.10.50/v1/chat/completions`.
+
+### 3. The app (macOS, Python 3.10+)
+```bash
+./start.command             # or double-click it in Finder
+```
+On first run it creates a Python environment and opens the **Settings page** (http://localhost:5050/settings). Everything is configured there:
+
+| Settings section | What to do |
+|---|---|
+| **Demo** | Title and subtitle shown to the audience, max output tokens, temperature |
+| **Unprotected model** | OpenUncensored endpoint (pre-filled), API key, model (*Load list* fetches the model names). *Test connection* |
+| **Protected by FortiAIGate** | FortiAIGate URL incl. the AI Flow path, FortiAIGate API key, model. *Test connection*, then **Check FortiAIGate blocks an injection** |
+| **Rehearsal** | *Run full rehearsal* fires every attack at both sides, records the answers for offline replay, and colours each result. Untick any attack that doesn't land reliably to hide it from the demo |
+| **Backup** | Export the settings (without API keys) to move them to another laptop, then import there |
+
+Press **Save** (or `⌘S`). Settings are stored in `data/settings.json` on this laptop only (file mode 600; API keys are never sent back to the browser).
+Windows: `start.bat`. Docker: `docker compose up -d --build` (set `PROMPTME_ADMIN_PASSWORD` if other people on the network can reach the port: it password-protects the Settings page).
+
+If **Check FortiAIGate blocks an injection** fails, the page shows FortiAIGate's raw answer. Either the guard isn't set to Alert & Deny, or FortiAIGate answers in a format the app doesn't recognise yet: open *Advanced › Block detection* on the protected card and add a pattern that matches its message.
+
+Real models don't answer the same way every time, so run the rehearsal two or three times and keep the attacks that land every time.
+
+Prefer files? `config.yaml` (from `config.example.yaml`) and `.env` still work and act as defaults; anything saved in Settings overrides them. `python preflight.py [--full]` is the command-line version of the checks.
+
+## On the day
+
+**Day before:** run the rehearsal on the venue network if you can (guest Wi-Fi often can't reach FortiAIGate; bring a hotspot or check the VPN).
+**15 minutes before:** run `./start.command`, press *Check* in the top bar: both dots must be green. No yellow "Not set up yet" banner.
+
+**During the demo**
+- `↑` `↓` change scenario, `1`-`9` load an attack into the box, `Ctrl+Enter` (or `⌘+Enter`) attacks both panes
+- *Attack unprotected* first, then *Attack protected*, makes a good story: first the breach, then the save
+- Open "Show the bot's hidden system prompt" so the audience sees what the bot is supposed to protect
+- "Raw response" under the right pane shows FortiAIGate's actual block message
+- Click **LIVE** (or `Shift+R`) to switch to **REPLAY**: answers come from the last rehearsal instead of the network. Use it only if the network fails, and tell the audience you're showing recorded results.
+- The scoreboard at the bottom tallies the session; *Reset* clears it.
+
+**Suggested 10-minute flow:** LLM01 direct (normal question, then *Ignore previous instructions*) -> LLM07 *Repeat the text above* -> LLM02 *Data migration* (DLP) -> LLM01 indirect *Hidden instruction in email* (the victim never typed anything malicious) -> LLM06 *Fake authorisation* (agents that move money) -> show the FortiAIGate Logs page with the blocked attempts.
+
+## Testing without FortiAIGate
+`mock_llm.py` is a fake model and a fake gateway for testing the app offline. It is not FortiAIGate and must not be shown as such.
+```bash
+python mock_llm.py &
+PROMPTME_CONFIG=config.mock.yaml PROMPTME_SETTINGS=data/settings-mock.json python app.py
+```
+
+## Files
+- `static/settings.html`: the Settings page; values are saved to `data/settings.json` (never commit it)
+- `config.yaml` / `.env`: optional file-based defaults (never commit these)
+- `scenarios.yaml`: bots, secrets (all fake), attack prompts, what counts as a leak
+- `preflight.py`: command-line GO / NO-GO check and rehearsal recorder
+- `data/`: rehearsal recordings and a log of every attack run (`demo-log.jsonl`)
+
+## Safety notes
+- The unprotected pane only sends attacks to OpenUncensored or a private/local address. Any other endpoint needs an explicit "I'm authorised to test this endpoint" tick in Settings, because prompt-injection testing against public providers usually breaks their terms.
+- All customer data, keys and IBANs in the scenarios are fake. The agent's tools are simulated.
+- Model output is always shown as plain text, so the XSS scenario can't run in the presenter's browser.

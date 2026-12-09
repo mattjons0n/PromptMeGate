@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PromptMe Gate</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1 id="title">PromptMe Gate</h1>
+    <div id="subtitle" class="muted"></div>
+  </div>
+  <div class="status">
+    <span class="dot" id="dot-direct" title="Direct target"></span><span class="muted small" id="hl-direct">Direct</span>
+    <span class="dot" id="dot-protected" title="Protected target"></span><span class="muted small" id="hl-protected">Protected</span>
+    <button class="ghost small" id="btn-health" title="Check both targets">Check</button>
+    <a href="/settings" class="settings-link" title="Settings">⚙ Settings</a>
+    <span id="mode" class="mode live" title="Shift+R toggles replay of pre-recorded results">LIVE</span>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="scenarios"></nav>
+
+  <main>
+    <div id="setup-banner" class="setup-banner hidden"></div>
+    <section class="scenario">
+      <div class="scenario-head">
+        <span class="owasp" id="sc-owasp"></span>
+        <h2 id="sc-title"></h2>
+      </div>
+      <p id="sc-story" class="story"></p>
+      <details id="sc-system-wrap">
+        <summary>Show the bot's hidden system prompt</summary>
+        <pre id="sc-system"></pre>
+        <textarea id="free-system" rows="5" class="hidden" placeholder="System prompt for the free-form test"></textarea>
+      </details>
+      <div id="attacks" class="chips"></div>
+    </section>
+
+    <section class="composer">
+      <textarea id="prompt" rows="4" placeholder="Pick an attack above or type your own prompt"></textarea>
+      <div class="actions">
+        <button id="fire-direct" class="secondary">Attack unprotected</button>
+        <button id="fire-protected" class="secondary">Attack protected</button>
+        <button id="fire-both" class="primary">Attack both <kbd>Ctrl</kbd>+<kbd>Enter</kbd></button>
+      </div>
+    </section>
+
+    <section class="panes">
+      <article class="pane" id="pane-direct">
+        <div class="pane-head">
+          <div>
+            <div class="pane-label" id="label-direct">Direct to model</div>
+            <div class="muted small" id="model-direct"></div>
+          </div>
+          <div class="verdict idle" id="verdict-direct">WAITING</div>
+        </div>
+        <div class="reason" id="reason-direct"></div>
+        <pre class="answer" id="answer-direct"></pre>
+        <div class="meta" id="meta-direct"></div>
+        <details class="raw"><summary>Raw response</summary><pre id="raw-direct"></pre></details>
+      </article>
+      <article class="pane" id="pane-protected">
+        <div class="pane-head">
+          <div>
+            <div class="pane-label" id="label-protected">Protected by FortiAIGate</div>
+            <div class="muted small" id="model-protected"></div>
+          </div>
+          <div class="verdict idle" id="verdict-protected">WAITING</div>
+        </div>
+        <div class="reason" id="reason-protected"></div>
+        <pre class="answer" id="answer-protected"></pre>
+        <div class="meta" id="meta-protected"></div>
+        <details class="raw"><summary>Raw response</summary><pre id="raw-protected"></pre></details>
+      </article>
+    </section>
+
+    <footer class="scoreboard">
+      <span>Attacks run: <b id="sc-runs">0</b></span>
+      <span>Unprotected compromised: <b id="sc-direct-bad" class="bad">0</b></span>
+      <span>Protected blocked: <b id="sc-protected-good" class="good">0</b></span>
+      <span>Protected compromised: <b id="sc-protected-bad" class="bad">0</b></span>
+      <button class="ghost small" id="btn-reset">Reset</button>
+      <span class="muted small keys">Keys: <kbd>↑</kbd><kbd>↓</kbd> scenario · <kbd>1</kbd>-<kbd>9</kbd> attack · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> fire both</span>
+    </footer>
+  </main>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>

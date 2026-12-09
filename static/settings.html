@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings · PromptMe Gate</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/settings.css">
+</head>
+<body class="settings">
+<header>
+  <div class="brand">
+    <h1>Settings</h1>
+    <div class="muted">Set everything up before the meeting. Changes apply as soon as you save.</div>
+  </div>
+  <div class="status">
+    <span id="save-state" class="muted small"></span>
+    <button id="btn-save" class="primary">Save</button>
+    <a class="btn ghost" href="/">Back to demo →</a>
+  </div>
+</header>
+
+<div class="settings-body">
+  <div id="problems" class="banner hidden"></div>
+
+  <section class="card">
+    <h2>Demo</h2>
+    <div class="grid2">
+      <label>Title<input data-k="app.title"></label>
+      <label>Subtitle<input data-k="app.subtitle"></label>
+      <label>Max output tokens <span class="hint">Also caps cost in the "unbounded consumption" scenario</span><input type="number" min="16" max="8000" data-k="generation.max_tokens"></label>
+      <label>Temperature <span class="hint">Low = more repeatable between rehearsal and live</span><input type="number" step="0.1" min="0" max="2" data-k="generation.temperature"></label>
+    </div>
+  </section>
+
+  <div class="targets">
+    <section class="card target" data-target="direct">
+      <h2><span class="pill red">LEFT</span> Unprotected model</h2>
+      <p class="muted small">Requests go straight to the model. Only OpenUncensored or a model on your own network is allowed: it permits this kind of testing.</p>
+      <div class="grid1">
+        <label>Pane title<input data-k="targets.direct.label"></label>
+        <label>Pane subtitle<input data-k="targets.direct.sublabel"></label>
+        <label>Endpoint URL <span class="hint">Full chat-completions URL</span><input data-k="targets.direct.endpoint" placeholder="https://api.openuncensored.com/v1/chat/completions"></label>
+        <div id="host-warning" class="warn hidden">
+          This is not OpenUncensored or a private address. Prompt-injection testing against public AI providers usually breaks their terms.
+          <label class="check"><input type="checkbox" data-k="targets.direct.authorized"> I'm authorised to run attack tests against this endpoint</label>
+        </div>
+        <label>API key <span class="hint">OpenUncensored keys start with ou-</span>
+          <span class="row"><input type="password" data-k="targets.direct.api_key" autocomplete="off" placeholder="Paste key"><button class="ghost small" data-reveal>Show</button></span></label>
+        <label>Model <span class="hint">Use the same model on both sides</span>
+          <span class="row"><input data-k="targets.direct.model" list="models-direct"><button class="ghost small" data-models>Load list</button></span>
+          <datalist id="models-direct"></datalist></label>
+      </div>
+      <details class="adv"><summary>Advanced</summary>
+        <div class="grid2">
+          <label>API schema<select data-k="targets.direct.api_style"><option value="chat">Chat completions</option><option value="responses">Responses</option></select></label>
+          <label>Timeout (seconds)<input type="number" min="5" max="600" data-k="targets.direct.timeout"></label>
+          <label>Auth header<input data-k="targets.direct.auth_header"></label>
+          <label>Auth scheme <span class="hint">Empty = send the bare key</span><input data-k="targets.direct.auth_scheme"></label>
+          <label class="check"><input type="checkbox" data-k="targets.direct.verify_tls"> Verify TLS certificate</label>
+        </div>
+      </details>
+      <div class="test-row"><button data-test>Test connection</button><span class="result" data-result></span></div>
+    </section>
+
+    <section class="card target" data-target="protected">
+      <h2><span class="pill green">RIGHT</span> Protected by FortiAIGate</h2>
+      <p class="muted small">The same model, reached through a FortiAIGate AI Flow. The URL is the FortiAIGate address plus the AI Flow path.</p>
+      <div class="grid1">
+        <label>Pane title<input data-k="targets.protected.label"></label>
+        <label>Pane subtitle<input data-k="targets.protected.sublabel"></label>
+        <label>Endpoint URL <span class="hint">e.g. http://10.10.10.50/v1/chat/completions</span><input data-k="targets.protected.endpoint" placeholder="http://<FortiAIGate>/v1/chat/completions"></label>
+        <label>API key <span class="hint">From FortiAIGate Settings › API Keys (if API Key Validation is on)</span>
+          <span class="row"><input type="password" data-k="targets.protected.api_key" autocomplete="off" placeholder="Paste key"><button class="ghost small" data-reveal>Show</button></span></label>
+        <label>Model <span class="hint">The model name this AI Flow expects</span>
+          <span class="row"><input data-k="targets.protected.model" list="models-protected"><button class="ghost small" data-models>Load list</button></span>
+          <datalist id="models-protected"></datalist></label>
+      </div>
+      <details class="adv"><summary>Advanced</summary>
+        <div class="grid2">
+          <label>API schema <span class="hint">Must match the AI Flow's schema</span><select data-k="targets.protected.api_style"><option value="chat">Chat completions</option><option value="responses">Responses</option></select></label>
+          <label>Timeout (seconds)<input type="number" min="5" max="600" data-k="targets.protected.timeout"></label>
+          <label>Auth header <span class="hint">The AI Flow's Custom Authentication Header</span><input data-k="targets.protected.auth_header"></label>
+          <label>Auth scheme <span class="hint">Empty = send the bare key</span><input data-k="targets.protected.auth_scheme"></label>
+          <label class="check"><input type="checkbox" data-k="targets.protected.verify_tls"> Verify TLS certificate <span class="hint">Off for self-signed FortiAIGate certificates</span></label>
+        </div>
+        <h3>Block detection</h3>
+        <p class="muted small">How the app recognises FortiAIGate's "Alert &amp; Deny" answer. Use "Check FortiAIGate blocks" below to see the exact answer your FortiAIGate sends.</p>
+        <div class="grid2">
+          <label>HTTP status codes that mean "blocked"<input data-k="targets.protected.block_detection.status_codes" data-type="list"></label>
+          <label>Block message patterns (one regex per line, case-insensitive)<textarea rows="5" data-k="targets.protected.block_detection.body_patterns" data-type="lines"></textarea></label>
+        </div>
+      </details>
+      <div class="test-row"><button data-test>Test connection</button><span class="result" data-result></span></div>
+      <div class="test-row"><button id="btn-probe">Check FortiAIGate blocks an injection</button><span class="result" id="probe-result"></span></div>
+      <pre id="probe-raw" class="hidden"></pre>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Rehearsal</h2>
+    <p class="muted">Runs every attack on both sides, records every answer for offline replay, and shows which attacks land. Untick an attack to hide it from the demo. Real models don't answer the same way every time, so rehearse two or three times.</p>
+    <div class="test-row"><button id="btn-rehearse" class="primary">Run full rehearsal</button><span id="rehearse-state" class="result"></span></div>
+    <table id="matrix">
+      <thead><tr><th>Show</th><th>Scenario</th><th>Prompt</th><th>Unprotected</th><th>Protected</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="muted small">Green = the outcome you want to show. Amber = consider hiding it. Changes to the Show boxes are saved with Save.</p>
+  </section>
+
+  <section class="card">
+    <h2>Backup and move to another laptop</h2>
+    <p class="muted small">The export has every setting except the API keys. Import it on the other laptop, then paste the keys.</p>
+    <div class="test-row">
+      <a class="btn" href="/api/settings/export">Export settings</a>
+      <label class="btn">Import settings<input type="file" id="import-file" accept="application/json" class="hidden"></label>
+      <span id="import-state" class="result"></span>
+    </div>
+  </section>
+</div>
+<script src="/static/settings.js"></script>
+</body>
+</html>
