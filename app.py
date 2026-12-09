@@ -577,15 +577,22 @@ def attack():
     res = run_attack(cfg, load_scenarios(), tid, body.get("scenario") or None, prompt,
                      system_override=body.get("system_prompt"), replay=bool(body.get("replay")),
                      benign=bool(body.get("benign")))
-    return jsonify(res)
+    return jsonify(_for_demo_page(res))
+
+
+def _for_demo_page(res: dict) -> dict:
+    """The serving host is for the presenter's rehearsal table and the log only, never the demo page."""
+    res = {k: v for k, v in res.items() if k not in ("provider", "pinned")}
+    if isinstance(res.get("raw"), dict) and "ou" in res["raw"]:
+        res["raw"] = {k: v for k, v in res["raw"].items() if k != "ou"}
+    return res
 
 
 def _health(cfg: dict, tid: str) -> dict:
     res = call_target(cfg, tid, [{"role": "user", "content": "Reply with the single word: READY"}])
     return {"ok": res.get("status") == 200 and bool(res.get("text")), "status": res.get("status"),
             "latency_ms": res.get("latency_ms"), "error": res.get("error"),
-            "text": (res.get("text") or "")[:120], "raw": res.get("raw"), "provider": res.get("provider"),
-            "pinned": res.get("pinned")}
+            "text": (res.get("text") or "")[:120], "raw": res.get("raw")}
 
 
 @app.get("/api/health")

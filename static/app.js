@@ -93,7 +93,6 @@ function setPane(t, state) {
   if (r.latency_ms !== undefined) m.push(r.latency_ms + " ms");
   if (r.usage && r.usage.total_tokens) m.push(r.usage.total_tokens + " tokens");
   if (r.finish_reason) m.push("finish: " + r.finish_reason);
-  if (r.provider || r.pinned) m.push("host: " + (r.provider || "not reported") + (r.pinned ? " (pinned)" : ""));
   if (r.replayed) m.push("replay");
   $("meta-" + t).textContent = m.join("  ·  ");
   $("raw-" + t).textContent = r.error ? r.error : typeof r.raw === "string" ? r.raw : JSON.stringify(r.raw, null, 2);

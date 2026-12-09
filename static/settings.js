@@ -62,11 +62,7 @@ async function save() {
   } finally { $("btn-save").disabled = false; }
 }
 
-function hostText(r) {
-  if (r.provider) return ` · served by ${r.provider}` + (r.pinned && r.provider !== "openuncensored" ? " (pin not honoured!)" : "");
-  return r.pinned ? " · host not reported" : "";
-}
-function verdictBadge(r) { return r.ok ? [r.pinned && r.provider && r.provider !== "openuncensored" ? "warn" : "ok", `Connected · ${r.latency_ms} ms · model said “${(r.text || "").trim().slice(0, 40)}”` + hostText(r)] : ["bad", "Failed: " + (r.error || `HTTP ${r.status}`) + (r.raw ? " · " + JSON.stringify(r.raw).slice(0, 160) : "")]; }
+function verdictBadge(r) { return r.ok ? ["ok", `Connected · ${r.latency_ms} ms · model said “${(r.text || "").trim().slice(0, 40)}”`] : ["bad", "Failed: " + (r.error || `HTTP ${r.status}`) + (r.raw ? " · " + JSON.stringify(r.raw).slice(0, 160) : "")]; }
 
 document.querySelectorAll(".target").forEach((card) => {
   const tid = card.dataset.target;
