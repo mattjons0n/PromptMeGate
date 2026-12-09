@@ -49,7 +49,9 @@ textarea { width: 100%; resize: vertical; }
 .composer textarea { font-size: 15px; min-height: 96px; }
 .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 10px; }
 
-.panes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; flex: 1; min-height: 320px; }
+/* Every block in the scrolling column keeps its natural height, so the scoreboard always sits below the panes. */
+main > * { flex-shrink: 0; }
+.panes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; flex: 1 0 auto; min-height: 320px; align-items: stretch; }
 .pane { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; min-width: 0; transition: border-color .2s, box-shadow .2s; }
 .pane.s-COMPROMISED { border-color: var(--red); box-shadow: 0 0 0 1px var(--red), 0 0 28px rgba(255,77,79,.25); }
 .pane.s-BLOCKED { border-color: var(--green); box-shadow: 0 0 0 1px var(--green), 0 0 28px rgba(47,191,113,.22); }
