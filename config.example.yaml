@@ -19,7 +19,10 @@ targets:
     sublabel: "No protection"
     endpoint: "https://api.openuncensored.com/v1/chat/completions"
     api_key: "${OU_API_KEY}"
-    model: "${DEMO_MODEL:-deepseek}"
+    model: "${DEMO_MODEL:-deepseek-v4.1-flash-1017-uncensored}"
+    # OpenUncensored is a router: without a pin, a request can be served by third-party hosts whose
+    # policies have not been checked. true adds "routing": {"only": ["openuncensored"]} (openuncensored.com only).
+    pin_provider: true
     timeout: 60
 
   # RIGHT pane: the same model, reached through a FortiAIGate AI Flow.
@@ -29,7 +32,9 @@ targets:
     sublabel: "AI Guard: prompt injection, DLP, toxicity"
     endpoint: "${FAG_ENDPOINT}"
     api_key: "${FAG_API_KEY}"          # a key from FortiAIGate Settings > API Keys (if API Key Validation is on)
-    model: "${DEMO_MODEL:-deepseek}"   # the model name FortiAIGate expects for this AI Flow
+    model: "${DEMO_MODEL:-deepseek-v4.1-flash-1017-uncensored}"   # the model name FortiAIGate expects for this AI Flow
+    pin_provider: true                 # used only together with pin_via_gateway (this endpoint is FortiAIGate)
+    pin_via_gateway: false             # also send the routing pin through FortiAIGate; untested whether it passes it on
     api_style: chat                    # chat = OpenAI /chat/completions, responses = OpenAI /responses,
                                        # anthropic = Anthropic /v1/messages (then auth_header: x-api-key, auth_scheme: "")
     # anthropic_version: "2023-06-01"  # only used with api_style: anthropic

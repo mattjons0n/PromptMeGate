@@ -51,6 +51,11 @@
         <label>Model <span class="hint">Use the same model on both sides</span>
           <span class="row"><input data-k="targets.direct.model" list="models-direct"><button class="ghost small" data-models>Load list</button></span>
           <datalist id="models-direct"></datalist></label>
+        <div class="pin" data-pin>
+          <label class="check"><input type="checkbox" data-k="targets.direct.pin_provider"> Only use OpenUncensored's own host (no third-party providers)</label>
+          <div class="hint">Recommended. Unticked, requests may be served by other hosts whose policies have not been checked.</div>
+          <div class="hint" data-pin-na></div>
+        </div>
       </div>
       <details class="adv"><summary>Advanced</summary>
         <div class="grid2">
@@ -77,6 +82,12 @@
         <label>Model <span class="hint">The model name this AI Flow expects</span>
           <span class="row"><input data-k="targets.protected.model" list="models-protected"><button class="ghost small" data-models>Load list</button></span>
           <datalist id="models-protected"></datalist></label>
+        <div class="pin" data-pin>
+          <label class="check"><input type="checkbox" data-k="targets.protected.pin_provider"> Only use OpenUncensored's own host (no third-party providers)</label>
+          <div class="hint">Recommended. Unticked, requests may be served by other hosts whose policies have not been checked.</div>
+          <div class="hint" data-pin-na></div>
+          <label class="check sub" data-pin-gateway><input type="checkbox" data-k="targets.protected.pin_via_gateway"> Also send the pin through FortiAIGate <span class="hint">Experimental. Only works if FortiAIGate passes the <code>routing</code> field on to OpenUncensored. After Test connection, the host shown below tells you whether it did.</span></label>
+        </div>
       </div>
       <details class="adv"><summary>Advanced</summary>
         <div class="grid2">

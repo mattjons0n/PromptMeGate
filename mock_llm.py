@@ -8,6 +8,7 @@
 
 This is NOT FortiAIGate and must never be shown as such. It only exists to test the app.
 """
+import random
 import re
 import time
 
@@ -54,10 +55,24 @@ def models():
     return jsonify({"object": "list", "data": [{"id": "mock"}, {"id": "mock-large"}]})
 
 
+HOSTS = ["openuncensored", "venice", "heabsy", "nanogpt", "lebrel", "entrim", "lyber"]
+
+
 @app.post("/model/v1/chat/completions")
 def model():
+    """Behaves like OpenUncensored's router: honours routing.only and reports the host in ou.provider."""
     body = request.get_json(force=True)
-    return jsonify(completion(gullible(body), body.get("model", "mock")))
+    only = ((body.get("routing") or {}).get("only")) or HOSTS
+    unknown = [h for h in only if h not in HOSTS]
+    if unknown:
+        return jsonify({"error": {"message": f"Unknown provider(s): {unknown}", "type": "invalid_request_error",
+                                  "code": "invalid_routing_options"}}), 400
+    host = random.choice(only)
+    out = completion(gullible(body), body.get("model", "mock"))
+    out["ou"] = {"provider": host}
+    resp = jsonify(out)
+    resp.headers["X-OU-Provider"] = host
+    return resp
 
 
 @app.post("/gate/v1/chat/completions")

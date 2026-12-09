@@ -6,6 +6,6 @@ services:
       - ./data:/app/data
     environment:
       - PROMPTME_HOST=0.0.0.0
-      # Anyone who can reach this port can open Settings. Set a password when it is reachable from the network:
+      # Anyone who can reach this port can use the app and spend the API keys. Set a password when it is reachable from the network:
       - PROMPTME_ADMIN_PASSWORD=${PROMPTME_ADMIN_PASSWORD:-}
     restart: unless-stopped

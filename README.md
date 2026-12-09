@@ -31,7 +31,7 @@ Each scenario has one normal prompt (dashed chip) plus 2-4 attacks. All of it is
 
 ### 1. OpenUncensored
 1. Create an API key at openuncensored.com (keys start with `ou-`) and put some credit on it.
-2. Pick the model. `deepseek` is a short alias that works; the full list is at `GET https://api.openuncensored.com/v1/models`.
+2. Pick the model. The default is `deepseek-v4.1-flash-1017-uncensored` (use the full ID: short aliases such as `deepseek` are not in the model list). The full list is at `GET https://api.openuncensored.com/v1/models`.
 
 ### 2. FortiAIGate
 1. **Provider**: add OpenUncensored as the LLM provider behind the AI Flow (OpenAI-compatible, base URL `https://api.openuncensored.com/v1`, the same API key and model). Use the same model as the left pane so the only difference between the panes is FortiAIGate. Requests FortiAIGate lets through do reach this provider, so do not point it at OpenAI, Anthropic or similar for this demo.
@@ -42,6 +42,10 @@ Each scenario has one normal prompt (dashed chip) plus 2-4 attacks. All of it is
    - Optional custom rule: keyword `DROP TABLE` -> Alert & Deny
 3. **AI Flow**: Static Routing to that AI Guard, path `/v1/chat/completions`. Enable API Key Validation and create a key under *Settings > API Keys*.
 4. Note the URL the laptop will use, e.g. `http://10.10.10.50/v1/chat/completions`.
+5. **Open question: pinning the host behind FortiAIGate.** The protected pane talks to FortiAIGate, not openuncensored.com, so the app doesn't add the routing pin there by default. It's not yet known whether FortiAIGate passes a `routing` field on to the provider. To test it: on the protected card tick *Also send the pin through FortiAIGate*, then *Test connection*.
+   - **It shows `served by openuncensored`:** FortiAIGate passes the field on. Keep the box ticked.
+   - **It shows another host, or "host not reported":** the pin isn't reaching OpenUncensored, or FortiAIGate strips the host information. Untick the box. The protected pane can then only be pinned in FortiAIGate's own provider settings, if they allow extra body fields.
+   - **The request fails with HTTP 400:** FortiAIGate rejects the field. Untick the box.
 
 ### 3. The app (macOS, Python 3.10+)
 ```bash
@@ -52,15 +56,17 @@ On first run it creates a Python environment and opens the **Settings page** (ht
 | Settings section | What to do |
 |---|---|
 | **Demo** | Title and subtitle shown to the audience, max output tokens, temperature |
-| **Unprotected model** | API format, OpenUncensored endpoint (pre-filled), API key, model (*Load list* fetches the model names). *Test connection* |
+| **Unprotected model** | API format, OpenUncensored endpoint (pre-filled), API key, model (*Load list* fetches the model names), **Only use OpenUncensored's own host** (ticked by default). *Test connection* shows which host answered |
 | **Protected by FortiAIGate** | API format, FortiAIGate URL incl. the AI Flow path, FortiAIGate API key, model. *Test connection*, then **Check FortiAIGate blocks an injection** |
 | **Rehearsal** | *Run full rehearsal* fires every attack at both sides, records the answers for offline replay, and colours each result. Untick any attack that doesn't land reliably to hide it from the demo |
 | **Backup** | Export the settings (without API keys) to move them to another laptop, then import there |
 
 **API format** (per side): *OpenAI-compatible Chat Completions* (`…/v1/chat/completions`, `Authorization: Bearer`), *OpenAI-compatible Responses* (`…/v1/responses`), or *Anthropic-compatible Messages API* (`…/v1/messages`, `x-api-key` + `anthropic-version` headers). Switching the format updates the endpoint path and auth header for you; pick the one that matches the AI Flow's schema in FortiAIGate. In Anthropic format the temperature isn't sent, because current Claude models reject it.
 
+**Only use OpenUncensored's own host.** OpenUncensored is a router: the same model can be served by several hosts (OpenUncensored's own GPUs, Venice, heabsy, NanoGPT, Lebrel, entrim, lyber). Only OpenUncensored's own terms have been checked for this kind of testing, and the same model can behave differently on different hosts, so keep this ticked. It adds `"routing": {"only": ["openuncensored"]}` to each request (only when the endpoint is openuncensored.com; a `routing` block in `extra_body` in `config.yaml` overrides it). Every answer shows the host that served it (`ou.provider` / `X-OU-Provider`) in the pane and in `data/demo-log.jsonl`. The rehearsal table flags any row where the two panes were served by different hosts, or where the pin was on but another host answered: OpenUncensored mentions "automatic partner failover during spikes" for its own host, and it isn't confirmed that the pin prevents that.
+
 Press **Save** (or `⌘S`). Settings are stored in `data/settings.json` on this laptop only (file mode 600; API keys are never sent back to the browser).
-Windows: `start.bat`. Docker: `docker compose up -d --build` (set `PROMPTME_ADMIN_PASSWORD` if other people on the network can reach the port: it password-protects the Settings page).
+Windows: `start.bat`. Docker: `docker compose up -d --build` (set `PROMPTME_ADMIN_PASSWORD` if other people on the network can reach the port: it password-protects the whole app, including `/api/attack`, which spends your API keys).
 
 If **Check FortiAIGate blocks an injection** fails, the page shows FortiAIGate's raw answer. Either the guard isn't set to Alert & Deny, or FortiAIGate answers in a format the app doesn't recognise yet: open *Advanced › Block detection* on the protected card and add a pattern that matches its message.
 

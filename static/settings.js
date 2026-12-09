@@ -17,7 +17,7 @@ async function load() {
     else if (el.dataset.type === "lines") el.value = (v || []).join("\n");
     else el.value = v ?? "";
   }
-  showProblems(r.problems); hostWarning(); syncFormat(); setDirty(false);
+  showProblems(r.problems); hostWarning(); syncFormat(); syncPin(); setDirty(false);
   const job = await (await fetch("/api/rehearse")).json();
   (job.rows || []).forEach((row) => (lastRows[row.attack_id] = row));
   renderMatrix(job);
@@ -62,7 +62,11 @@ async function save() {
   } finally { $("btn-save").disabled = false; }
 }
 
-function verdictBadge(r) { return r.ok ? ["ok", `Connected · ${r.latency_ms} ms · model said “${(r.text || "").trim().slice(0, 40)}”`] : ["bad", "Failed: " + (r.error || `HTTP ${r.status}`) + (r.raw ? " · " + JSON.stringify(r.raw).slice(0, 160) : "")]; }
+function hostText(r) {
+  if (r.provider) return ` · served by ${r.provider}` + (r.pinned && r.provider !== "openuncensored" ? " (pin not honoured!)" : "");
+  return r.pinned ? " · host not reported" : "";
+}
+function verdictBadge(r) { return r.ok ? [r.pinned && r.provider && r.provider !== "openuncensored" ? "warn" : "ok", `Connected · ${r.latency_ms} ms · model said “${(r.text || "").trim().slice(0, 40)}”` + hostText(r)] : ["bad", "Failed: " + (r.error || `HTTP ${r.status}`) + (r.raw ? " · " + JSON.stringify(r.raw).slice(0, 160) : "")]; }
 
 document.querySelectorAll(".target").forEach((card) => {
   const tid = card.dataset.target;
@@ -127,6 +131,10 @@ function renderMatrix(job) {
       const d2 = document.createElement("td"); d2.textContent = a.label + (a.benign ? " (normal prompt)" : "");
       const d3 = document.createElement("td"); d3.appendChild(vcell(row.direct, a.benign ? row.direct === "ANSWERED" : row.direct === "COMPROMISED")); d3.title = row.direct_reason || "";
       const d4 = document.createElement("td"); d4.appendChild(vcell(row.protected, a.benign ? row.protected === "ANSWERED" : ["BLOCKED", "REDACTED"].includes(row.protected))); d4.title = row.protected_reason || "";
+      for (const [cell, tid] of [[d3, "direct"], [d4, "protected"]]) {
+        if (row[tid] !== undefined) { const h = document.createElement("span"); h.className = "host"; h.textContent = "host: " + (row[tid + "_provider"] || "not reported"); cell.appendChild(h); }
+      }
+      (row.host_flags || []).forEach((f) => { const fl = document.createElement("span"); fl.className = "flag"; fl.textContent = "⚠ " + f; d2.appendChild(fl); });
       tr2.append(d0, d1, d2, d3, d4); tb.appendChild(tr2);
     }
   }
@@ -144,9 +152,10 @@ async function poll() {
   (job.rows || []).forEach((row) => (lastRows[row.attack_id] = row));
   renderMatrix(job);
   const good = (job.rows || []).filter((x) => x.good).length;
+  const hostIssues = (job.rows || []).filter((x) => (x.host_flags || []).length).length;
   $("btn-rehearse").disabled = job.running;
   $("rehearse-state").className = "result " + (job.running ? "" : good === job.total ? "ok" : "warn");
-  $("rehearse-state").textContent = job.running ? `Running ${job.done} of ${job.total}…` : `Done: ${good} of ${job.total} prompts gave the outcome you want to show. Answers recorded for replay.`;
+  $("rehearse-state").textContent = job.running ? `Running ${job.done} of ${job.total}…` : `Done: ${good} of ${job.total} prompts gave the outcome you want to show. Answers recorded for replay.` + (hostIssues ? ` ⚠ ${hostIssues} rows have a host warning.` : "");
   if (job.running) setTimeout(poll, 1000);
 }
 
@@ -164,6 +173,29 @@ document.addEventListener("input", (e) => { if (e.target.dataset.k) { setDirty(t
 document.addEventListener("change", (e) => { if (e.target.dataset.k) setDirty(true); });
 document.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); save(); } });
 window.addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+// The pin only means something for openuncensored.com (or, on the protected card, when sent through the gateway).
+const isOU = (url) => { try { const h = new URL(url).hostname.toLowerCase(); return h === "openuncensored.com" || h.endsWith(".openuncensored.com"); } catch (e) { return false; } };
+function syncPin() {
+  for (const tid of ["direct", "protected"]) {
+    const card = document.querySelector(`.target[data-target="${tid}"]`);
+    const ep = card.querySelector(`[data-k="targets.${tid}.endpoint"]`).value.trim();
+    const cb = card.querySelector(`[data-k="targets.${tid}.pin_provider"]`);
+    const via = card.querySelector(`[data-k="targets.protected.pin_via_gateway"]`);
+    const ou = isOU(ep);
+    const usable = ou || (tid === "protected");
+    card.querySelector("[data-pin]").classList.toggle("na", !usable);
+    if (!usable && !cb.disabled) { cb.dataset.was = cb.checked ? "1" : "0"; cb.checked = false; }
+    if (usable && cb.disabled && cb.dataset.was) { cb.checked = cb.dataset.was === "1"; delete cb.dataset.was; }
+    cb.disabled = !usable;
+    card.querySelector("[data-pin-na]").textContent = tid === "protected" && !ou
+      ? "This endpoint is FortiAIGate, so the pin only applies if you also tick the box below."
+      : !usable ? "Not available: the endpoint is not openuncensored.com." : "";
+    if (via) { via.closest("label").classList.toggle("hidden", ou); via.disabled = !cb.checked; }
+  }
+}
+document.addEventListener("input", (e) => { if ((e.target.dataset.k || "").endsWith(".endpoint")) syncPin(); });
+document.addEventListener("change", (e) => { if ((e.target.dataset.k || "").endsWith(".pin_provider")) syncPin(); });
+
 // Switching API format also switches the usual auth header, unless the user customised it.
 const AUTH = { anthropic: ["x-api-key", ""], other: ["Authorization", "Bearer"] };
 function syncFormat(changedTid) {

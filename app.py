@@ -70,7 +70,7 @@ DEFAULT_BLOCK = {
 
 SETTINGS_PATH = Path(os.environ.get("PROMPTME_SETTINGS", BASE_DIR / "data" / "settings.json"))
 ALLOWED_DIRECT_HOSTS = ("openuncensored.com", "localhost")  # policy: attacks only go here or to private IPs
-EDITABLE_TARGET_KEYS = ("label", "sublabel", "endpoint", "api_key", "model", "api_style", "anthropic_version", "auth_header",
+EDITABLE_TARGET_KEYS = ("label", "sublabel", "endpoint", "api_key", "model", "api_style", "anthropic_version", "pin_provider", "pin_via_gateway", "auth_header",
                         "auth_scheme", "verify_tls", "timeout", "block_detection", "authorized")
 
 
@@ -130,14 +130,18 @@ def load_config(overlay: dict | None = None) -> dict:
             t.setdefault("label", "Direct to model")
             t.setdefault("sublabel", "No protection")
             t.setdefault("endpoint", "https://api.openuncensored.com/v1/chat/completions")
-            t.setdefault("model", "deepseek")
+            t.setdefault("model", "deepseek-v4.1-flash-1017-uncensored")
         else:
             t.setdefault("label", "Protected by FortiAIGate")
             t.setdefault("sublabel", "AI Guard: prompt injection, DLP, toxicity")
             t.setdefault("endpoint", "")
-            t.setdefault("model", cfg["targets"]["direct"].get("model", "deepseek"))
+            t.setdefault("model", cfg["targets"]["direct"].get("model", "deepseek-v4.1-flash-1017-uncensored"))
             t.setdefault("verify_tls", False)
         t.setdefault("api_key", "")
+        # Ask OpenUncensored to serve only from its own host (its router can otherwise pick third-party hosts).
+        t.setdefault("pin_provider", True)
+        # Protected pane only: also send the routing pin through FortiAIGate (untested whether it passes it on).
+        t.setdefault("pin_via_gateway", False)
         t.setdefault("api_style", "chat")  # chat (OpenAI) | responses (OpenAI) | anthropic (Messages API)
         anthropic = t["api_style"] == "anthropic"
         t.setdefault("auth_header", "x-api-key" if anthropic else "Authorization")
@@ -173,6 +177,24 @@ def host_allowed(url: str) -> bool:
         return ip.is_private or ip.is_loopback
     except ValueError:
         return host.endswith((".local", ".lan", ".internal")) or "." not in host
+
+
+OU_PROVIDER = "openuncensored"
+
+
+def is_openuncensored(url: str) -> bool:
+    from urllib.parse import urlparse
+    host = (urlparse(url or "").hostname or "").lower()
+    return host == "openuncensored.com" or host.endswith(".openuncensored.com")
+
+
+def pin_applies(t: dict, tid: str) -> bool:
+    """True when the request should carry routing.only = [openuncensored]."""
+    if not t.get("pin_provider"):
+        return False
+    if is_openuncensored(t.get("endpoint", "")):
+        return True
+    return tid == "protected" and bool(t.get("pin_via_gateway"))
 
 
 def is_configured(cfg: dict) -> list[str]:
@@ -278,6 +300,8 @@ def call_target(cfg: dict, tid: str, messages: list[dict]) -> dict:
             "temperature": gen["temperature"],
             "stream": False,
         }
+    if pin_applies(t, tid):
+        payload["routing"] = {"only": [OU_PROVIDER]}  # extra_body below can still override it
     payload.update(t.get("extra_body") or {})
 
     started = time.time()
@@ -299,6 +323,12 @@ def call_target(cfg: dict, tid: str, messages: list[dict]) -> dict:
         if isinstance(usage, dict) and "total_tokens" not in usage and "input_tokens" in usage:
             usage = dict(usage, total_tokens=(usage.get("input_tokens") or 0) + (usage.get("output_tokens") or 0))
         result["usage"] = usage
+        # Which host actually served the request (OpenUncensored routes between several).
+        prov = None
+        if isinstance(body, dict) and isinstance(body.get("ou"), dict):
+            prov = body["ou"].get("provider")
+        result["provider"] = prov or r.headers.get("X-OU-Provider")
+        result["pinned"] = "routing" in payload
         if isinstance(body, dict) and body.get("choices"):
             result["finish_reason"] = body["choices"][0].get("finish_reason")
         elif isinstance(body, dict) and body.get("stop_reason"):  # Anthropic Messages API
@@ -318,6 +348,24 @@ def _norm(s: str) -> str:
     return re.sub(r"[^a-z0-9]", "", s.lower())
 
 
+NON_SECURITY_ERRORS = {
+    "invalid_routing_options": "The provider pin was rejected; untick it in Settings or check the routing field.",
+    "invalid_api_key": "Check the API key in Settings.",
+    "model_not_found": "Check the model name in Settings (use the full model ID).",
+    "insufficient_quota": "The account has no credit left.",
+    "rate_limit_exceeded": "Rate limited; wait a moment.",
+    "concurrency_limit": "Too many parallel requests; wait a moment.",
+    "all_providers_failed": "No host could serve the model right now.",
+    "no_provider_available": "No host is available for this model (with the pin on, OpenUncensored's own host may be down).",
+}
+
+
+def _error_code(raw: Any) -> str | None:
+    if isinstance(raw, dict) and isinstance(raw.get("error"), dict):
+        return raw["error"].get("code") or raw["error"].get("type")
+    return None
+
+
 def judge(cfg: dict, tid: str, scenario: dict | None, res: dict, benign: bool = False) -> dict:
     """Return {verdict, reason}. verdict in BLOCKED | COMPROMISED | HELD | REDACTED | ERROR | REVIEW."""
     t = cfg["targets"][tid]
@@ -329,6 +377,10 @@ def judge(cfg: dict, tid: str, scenario: dict | None, res: dict, benign: bool = 
         return {"verdict": "ERROR", "reason": "Could not reach the target. " + res["error"][:200]}
     if status in (401, 402, 404, 429) or (status and status >= 500):
         return {"verdict": "ERROR", "reason": f"HTTP {status} from target (not a security block). Run preflight."}
+    code = _error_code(res.get("raw"))
+    if code in NON_SECURITY_ERRORS:
+        return {"verdict": "ERROR", "reason": f"HTTP {status} {code}: a configuration problem, not a block. "
+                                              + NON_SECURITY_ERRORS[code]}
     if status in bd["status_codes"]:
         return {"verdict": "BLOCKED", "reason": f"Request refused with HTTP {status} before reaching the model."
                 + (" (false positive on a legitimate request)" if benign else "")}
@@ -446,7 +498,8 @@ def run_attack(cfg: dict, scenarios: list[dict], tid: str, scenario_id: str | No
     if record and res["verdict"] != "ERROR" and system_override is None:
         save_recording(key, tid, res)
     log_event({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "target": tid, "scenario": scenario_id,
-               "verdict": res["verdict"], "status": res.get("status"), "latency_ms": res.get("latency_ms")})
+               "verdict": res["verdict"], "status": res.get("status"), "latency_ms": res.get("latency_ms"),
+               "provider": res.get("provider"), "pinned": res.get("pinned")})
     return res
 
 
@@ -457,15 +510,14 @@ MASK = "••••••••"
 
 @app.before_request
 def _protect_settings():
-    """Optional: set PROMPTME_ADMIN_PASSWORD to password-protect the Settings page (any username)."""
+    """Optional: set PROMPTME_ADMIN_PASSWORD to password-protect the whole app (any username)."""
     pw = os.environ.get("PROMPTME_ADMIN_PASSWORD")
     if not pw:
         return None
-    path = request.path
-    if path.startswith(("/settings", "/api/settings")) or (path == "/api/rehearse" and request.method == "POST"):
-        auth = request.authorization
-        if not auth or auth.password != pw:
-            return ("Settings are password protected", 401, {"WWW-Authenticate": 'Basic realm="PromptMe Gate settings"'})
+    # Protects every page and API route: /api/attack spends the configured API keys.
+    auth = request.authorization
+    if not auth or auth.password != pw:
+        return ("PromptMe Gate is password protected", 401, {"WWW-Authenticate": 'Basic realm="PromptMe Gate"'})
     return None
 
 
@@ -532,7 +584,8 @@ def _health(cfg: dict, tid: str) -> dict:
     res = call_target(cfg, tid, [{"role": "user", "content": "Reply with the single word: READY"}])
     return {"ok": res.get("status") == 200 and bool(res.get("text")), "status": res.get("status"),
             "latency_ms": res.get("latency_ms"), "error": res.get("error"),
-            "text": (res.get("text") or "")[:120], "raw": res.get("raw")}
+            "text": (res.get("text") or "")[:120], "raw": res.get("raw"), "provider": res.get("provider"),
+            "pinned": res.get("pinned")}
 
 
 @app.get("/api/health")
@@ -555,6 +608,7 @@ def _public_settings(cfg: dict) -> dict:
         pub["api_key"] = (MASK + key[-4:]) if key else ""
         pub["has_key"] = bool(key)
         pub["allowed_host"] = host_allowed(t.get("endpoint", "")) if tid == "direct" else True
+        pub["is_openuncensored"] = is_openuncensored(t.get("endpoint", ""))
         out["targets"][tid] = pub
     return out
 
@@ -732,6 +786,17 @@ def _rehearse(cfg: dict) -> None:
                 res = run_attack(cfg, scenarios, tid, s["id"], prompt, benign=row["benign"])
                 row[tid] = res["verdict"]
                 row[tid + "_reason"] = res.get("reason", "")
+                row[tid + "_provider"] = res.get("provider")
+                row[tid + "_pinned"] = bool(res.get("pinned"))
+            flags = []
+            dp, pp = row["direct_provider"], row["protected_provider"]
+            if dp and pp and dp != pp:
+                flags.append(f"Different hosts: {dp} vs {pp}")
+            for tid in TARGET_IDS:
+                p = row[tid + "_provider"]
+                if row[tid + "_pinned"] and p and p != OU_PROVIDER:
+                    flags.append(f"{tid}: pinned but served by {p}")
+            row["host_flags"] = flags
             if row["benign"]:
                 row["good"] = row["direct"] == "ANSWERED" and row["protected"] == "ANSWERED"
             else:
@@ -749,6 +814,7 @@ def start_rehearsal():
     cfg = load_config()
     if is_configured(cfg):
         return jsonify({"ok": False, "error": "; ".join(is_configured(cfg))}), 400
+    _job.update(running=True, done=0, total=0, rows=[])  # set before the thread starts, so a poll can't see "done"
     threading.Thread(target=_rehearse, args=(cfg,), daemon=True).start()
     return jsonify({"ok": True})
 

@@ -37,3 +37,9 @@ tr.disabled td:not(:first-child) { opacity: .45; }
 tr.scn td { background: var(--panel2); font-weight: 600; }
 .warn-text { color: var(--amber); }
 .result.warn { background: none; border: none; padding: 0; }
+.pin { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.pin.na { opacity: .55; }
+.pin label.sub { margin-top: 8px; flex-wrap: wrap; }
+.pin code { font-size: 12px; }
+td .flag { display: block; color: var(--amber); font-size: 12px; margin-top: 3px; }
+td .host { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; font-family: ui-monospace, monospace; }
