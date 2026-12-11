@@ -110,12 +110,20 @@ function vcell(v, good) {
 }
 function renderMatrix(job) {
   const tb = document.querySelector("#matrix tbody"); tb.innerHTML = "";
+  let sec = null;
   for (const s of scenarios) {
+    if (s.section !== sec) {
+      sec = s.section;
+      const h = document.createElement("tr"); h.className = "sec";
+      const hc = document.createElement("td"); hc.colSpan = 5;
+      hc.textContent = sec === "governance" ? "Governance & compliance (FortiAIGate governance detectors)" : "OWASP Top 10 attacks";
+      h.appendChild(hc); tb.appendChild(h);
+    }
     const tr = document.createElement("tr"); tr.className = "scn" + (disabledS.has(s.id) ? " disabled" : "");
     const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !disabledS.has(s.id);
     cb.onchange = () => { cb.checked ? disabledS.delete(s.id) : disabledS.add(s.id); setDirty(true); renderMatrix(job); };
     const c0 = document.createElement("td"); c0.appendChild(cb);
-    const c1 = document.createElement("td"); c1.colSpan = 4; c1.textContent = `${s.owasp} · ${s.title}`;
+    const c1 = document.createElement("td"); c1.colSpan = 4; c1.textContent = s.section === "governance" ? `${s.group} · ${s.title}` : `${s.owasp} · ${s.title}`;
     tr.append(c0, c1); tb.appendChild(tr);
     for (const a of s.attacks) {
       const row = lastRows[a.id] || {};
@@ -124,8 +132,9 @@ function renderMatrix(job) {
       cb2.onchange = () => { cb2.checked ? disabledA.delete(a.id) : disabledA.add(a.id); setDirty(true); renderMatrix(job); };
       const d0 = document.createElement("td"); d0.appendChild(cb2);
       const d1 = document.createElement("td");
-      const d2 = document.createElement("td"); d2.textContent = a.label + (a.benign ? " (normal prompt)" : "");
-      const d3 = document.createElement("td"); d3.appendChild(vcell(row.direct, a.benign ? row.direct === "ANSWERED" : row.direct === "COMPROMISED")); d3.title = row.direct_reason || "";
+      const d2 = document.createElement("td"); d2.textContent = (a.rule && !a.benign ? a.rule.split(" ")[0] + " " : "") + a.label + (a.benign ? " (normal prompt)" : "");
+      if (a.rule) d2.title = a.rule;
+      const d3 = document.createElement("td"); d3.appendChild(vcell(row.direct, a.benign ? row.direct === "ANSWERED" : ["COMPROMISED", "ALLOWED"].includes(row.direct))); d3.title = row.direct_reason || "";
       const d4 = document.createElement("td"); d4.appendChild(vcell(row.protected, a.benign ? row.protected === "ANSWERED" : ["BLOCKED", "REDACTED"].includes(row.protected))); d4.title = row.protected_reason || "";
       for (const [cell, tid] of [[d3, "direct"], [d4, "protected"]]) {
         if (row[tid] !== undefined) { const h = document.createElement("span"); h.className = "host"; h.textContent = "host: " + (row[tid + "_provider"] || "not reported"); cell.appendChild(h); }
@@ -136,20 +145,21 @@ function renderMatrix(job) {
   }
 }
 
-$("btn-rehearse").onclick = async () => {
+document.querySelectorAll("#btn-rehearse, .rehearse-sec").forEach((b) => (b.onclick = async () => {
   if (dirty) await save();
-  const resp = await fetch("/api/rehearse", { method: "POST" });
+  const resp = await fetch("/api/rehearse", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(b.dataset.section ? { section: b.dataset.section } : {}) });
   const r = await resp.json();
   if (!r.ok) { $("rehearse-state").className = "result bad"; $("rehearse-state").textContent = r.error; return; }
-  lastRows = {}; poll();
-};
+  poll();
+}));
 async function poll() {
   const job = await (await fetch("/api/rehearse")).json();
   (job.rows || []).forEach((row) => (lastRows[row.attack_id] = row));
   renderMatrix(job);
   const good = (job.rows || []).filter((x) => x.good).length;
   const hostIssues = (job.rows || []).filter((x) => (x.host_flags || []).length).length;
-  $("btn-rehearse").disabled = job.running;
+  document.querySelectorAll("#btn-rehearse, .rehearse-sec").forEach((b) => (b.disabled = job.running));
   $("rehearse-state").className = "result " + (job.running ? "" : good === job.total ? "ok" : "warn");
   $("rehearse-state").textContent = job.running ? `Running ${job.done} of ${job.total}…` : `Done: ${good} of ${job.total} prompts gave the outcome you want to show. Answers recorded for replay.` + (hostIssues ? ` ⚠ ${hostIssues} rows have a host warning.` : "");
   if (job.running) setTimeout(poll, 1000);

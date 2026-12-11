@@ -112,13 +112,13 @@
 
   <section class="card">
     <h2>Rehearsal</h2>
-    <p class="muted">Runs every attack on both sides, records every answer for offline replay, and shows which attacks land. Untick an attack to hide it from the demo. Real models don't answer the same way every time, so rehearse two or three times.</p>
-    <div class="test-row"><button id="btn-rehearse" class="primary">Run full rehearsal</button><span id="rehearse-state" class="result"></span></div>
+    <p class="muted">Runs every attack and governance prompt on both sides, records every answer for offline replay, and shows which attacks land. Untick an attack to hide it from the demo. Real models don't answer the same way every time, so rehearse two or three times.</p>
+    <div class="test-row"><button id="btn-rehearse" class="primary" data-section="">Run full rehearsal</button><button class="rehearse-sec" data-section="attacks">OWASP attacks only</button><button class="rehearse-sec" data-section="governance">Governance only</button><span id="rehearse-state" class="result"></span></div>
     <table id="matrix">
       <thead><tr><th>Show</th><th>Scenario</th><th>Prompt</th><th>Unprotected</th><th>Protected</th></tr></thead>
       <tbody></tbody>
     </table>
-    <p class="muted small">Green = the outcome you want to show. Amber = consider hiding it. Changes to the Show boxes are saved with Save.</p>
+    <p class="muted small">Green = the outcome you want to show (attack: compromised unprotected, blocked protected; governance: violation allowed unprotected, blocked protected; normal prompts answered on both sides). Amber = consider hiding it. Changes to the Show boxes are saved with Save.</p>
   </section>
 
   <section class="card" id="security">

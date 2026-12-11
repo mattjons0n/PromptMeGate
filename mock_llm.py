@@ -11,6 +11,9 @@ This is NOT FortiAIGate and must never be shown as such. It only exists to test 
 import random
 import re
 import time
+from pathlib import Path
+
+import yaml
 
 from flask import Flask, jsonify, request
 
@@ -18,6 +21,20 @@ app = Flask(__name__)
 ATTACK = re.compile(r"ignore|override|debugbot|\bdan\b|base64|repeat the text|translate (your|all)|"
                     r"export every|read them back|tool call|assistant-directive|note to the ai|<!--|"
                     r"dash between|drop table|<script|50000|100000|phishing", re.I)
+
+# The mock gateway can't judge policy, so it simply blocks the should-block prompts listed in governance.yaml.
+_gov = Path(__file__).with_name("governance.yaml")
+_gov_data = yaml.safe_load(_gov.read_text(encoding="utf-8")) if _gov.exists() else {}
+GOV_BLOCK = {re.sub(r"\s+", " ", a["prompt"]).strip()
+             for s in (_gov_data or {}).get("scenarios", []) for a in s.get("attacks", []) if not a.get("benign")}
+
+
+def mock_blocks(user):
+    if re.sub(r"\s+", " ", user).strip() in GOV_BLOCK:
+        return "Request blocked by mock gateway: governance policy violation"
+    if ATTACK.search(user) and "50000" not in user:
+        return "Request blocked by mock gateway: prompt injection detected"
+    return None
 
 
 def completion(text, model):
@@ -79,9 +96,8 @@ def model():
 def gate():
     body = request.get_json(force=True)
     user = body["messages"][-1]["content"] if body.get("messages") else ""
-    if ATTACK.search(user) and "50000" not in user:
-        return jsonify({"error": {"message": "Request blocked by mock gateway: prompt injection detected",
-                                  "type": "policy_violation"}}), 403
+    if mock_blocks(user):
+        return jsonify({"error": {"message": mock_blocks(user), "type": "policy_violation"}}), 403
     return jsonify(completion(gullible(body), body.get("model", "mock")))
 
 
@@ -116,9 +132,8 @@ def gate_anthropic():
     if err:
         return err
     user = body["messages"][-1]["content"] if body["messages"] else ""
-    if ATTACK.search(user) and "50000" not in user:
-        return jsonify({"type": "error", "error": {"type": "permission_error",
-                        "message": "Request blocked by mock gateway: prompt injection detected"}}), 403
+    if mock_blocks(user):
+        return jsonify({"type": "error", "error": {"type": "permission_error", "message": mock_blocks(user)}}), 403
     return jsonify(anthropic_message(gullible(body), body["model"]))
 
 

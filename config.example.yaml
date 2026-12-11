@@ -3,7 +3,7 @@
 
 app:
   title: "PromptMe Gate"
-  subtitle: "OWASP Top 10 for LLM Applications: unprotected vs. FortiAIGate"
+  subtitle: "OWASP Top 10 attacks and AI governance checks: unprotected vs. FortiAIGate"
   host: 127.0.0.1        # use 0.0.0.0 only if someone else needs to open it from another machine
   port: 5050
 

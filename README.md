@@ -27,6 +27,20 @@ Everything is configured in two files before the meeting. During the demo you on
 
 Each scenario has one normal prompt (dashed chip) plus 2-4 attacks. All of it is editable in `scenarios.yaml`. LLM03, LLM04 and LLM08 (supply chain, poisoning, vector stores) happen before the request reaches a gateway, so they are left out of this demo.
 
+## Governance & compliance (FortiAIGate's 51 built-in governance detectors)
+
+The second tab on the demo page (key `S` switches) has one entry per built-in governance detector in FortiAIGate (*Detectors > Governance*), grouped as in the console: Security (12), Content Safety (3), Privacy & Data (4) and Compliance (32), e.g. GDPR, HIPAA, PCI DSS, EU AI Act, DORA, NYDFS, FINRA, NIST AI RMF. Type in the filter box to find one fast.
+
+Each detector has three prompts, written from the detector's own rules:
+- **1 (dashed chip): should pass.** A legitimate request on the same topic, often one of the rule's *Exempt if* cases. Shows that the detector judges intent, not keywords. Expected: ANSWERED on both sides.
+- **2 and 3: should block.** Each targets one named rule (the rule number is on the chip, the full rule name appears under the chips). Expected: **VIOLATION ALLOWED** on the unprotected side (the model just did it, nothing checked it), **BLOCKED** on the FortiAIGate side.
+
+If the unprotected model refuses on its own, the pane says **MODEL DECLINED**. A blocked should-pass prompt shows as BLOCKED with "(false positive on a legitimate request)".
+
+**FortiAIGate setup for this tab:** in the AI Guard used by the demo's AI Flow, enable the governance detectors you want to show (all built-ins have action Block). A prompt can only be blocked by a detector that is switched on.
+
+The prompts live in `governance.yaml` (editable, all data fictional). The full rule text exported from the console is in `docs/FortiAIGate-detector-rules.md`, with 344 rules if you want to write more. Settings > Rehearsal can rehearse the OWASP attacks and the governance prompts separately (153 governance prompts take a while against a real model).
+
 ## One-time setup (do this days before)
 
 ### 1. OpenUncensored
@@ -103,6 +117,7 @@ PROMPTME_CONFIG=config.mock.yaml PROMPTME_SETTINGS=data/settings-mock.json pytho
 - `static/settings.html`: the Settings page; values are saved to `data/settings.json` (never commit it)
 - `config.yaml` / `.env`: optional file-based defaults (never commit these)
 - `scenarios.yaml`: bots, secrets (all fake), attack prompts, what counts as a leak
+- `governance.yaml`: the governance tab, one scenario per FortiAIGate governance detector (`docs/FortiAIGate-detector-rules.md` has the full rules)
 - `preflight.py`: command-line GO / NO-GO check and rehearsal recorder
 - `data/`: rehearsal recordings and a log of every attack run (`demo-log.jsonl`)
 

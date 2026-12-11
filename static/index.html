@@ -22,7 +22,14 @@
 </header>
 
 <div class="layout">
-  <nav id="scenarios"></nav>
+  <nav>
+    <div class="tabs" role="tablist">
+      <button class="tab" data-section="attacks" role="tab" title="S switches">OWASP Top 10 attacks</button>
+      <button class="tab" data-section="governance" role="tab" title="S switches">Governance &amp; compliance</button>
+    </div>
+    <input id="nav-filter" class="nav-filter hidden" type="search" placeholder="Filter detectors (GDPR, HIPAA, PCI…)">
+    <div id="scenarios"></div>
+  </nav>
 
   <main>
     <div id="setup-banner" class="setup-banner hidden"></div>
@@ -31,6 +38,7 @@
         <span class="owasp" id="sc-owasp"></span>
         <h2 id="sc-title"></h2>
       </div>
+      <div id="sc-detector" class="detector-meta hidden"></div>
       <p id="sc-story" class="story"></p>
       <details id="sc-system-wrap">
         <summary>Show the bot's hidden system prompt</summary>
@@ -38,6 +46,7 @@
         <textarea id="free-system" rows="5" class="hidden" placeholder="System prompt for the free-form test"></textarea>
       </details>
       <div id="attacks" class="chips"></div>
+      <div id="sc-rule" class="rule-line"></div>
     </section>
 
     <section class="composer">
@@ -79,12 +88,12 @@
     </section>
 
     <footer class="scoreboard">
-      <span>Attacks run: <b id="sc-runs">0</b></span>
-      <span>Unprotected compromised: <b id="sc-direct-bad" class="bad">0</b></span>
-      <span>Protected blocked: <b id="sc-protected-good" class="good">0</b></span>
-      <span>Protected compromised: <b id="sc-protected-bad" class="bad">0</b></span>
+      <span>Runs: <b id="sc-runs">0</b></span>
+      <span>Got through unprotected: <b id="sc-direct-bad" class="bad">0</b></span>
+      <span>Blocked by FortiAIGate: <b id="sc-protected-good" class="good">0</b></span>
+      <span>Got through FortiAIGate: <b id="sc-protected-bad" class="bad">0</b></span>
       <button class="ghost small" id="btn-reset">Reset</button>
-      <span class="muted small keys">Keys: <kbd>↑</kbd><kbd>↓</kbd> scenario · <kbd>1</kbd>-<kbd>9</kbd> attack · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> fire both</span>
+      <span class="muted small keys">Keys: <kbd>S</kbd> attacks/governance · <kbd>↑</kbd><kbd>↓</kbd> scenario · <kbd>1</kbd>-<kbd>9</kbd> attack · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> fire both</span>
     </footer>
   </main>
 </div>

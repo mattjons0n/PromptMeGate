@@ -43,3 +43,5 @@ tr.scn td { background: var(--panel2); font-weight: 600; }
 .pin code { font-size: 12px; }
 td .flag { display: block; color: var(--amber); font-size: 12px; margin-top: 3px; }
 td .host { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; font-family: ui-monospace, monospace; }
+tr.sec td { background: var(--blue-bg); color: var(--accent); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: 12px; padding-top: 10px; }
+.rehearse-sec { margin-left: 6px; }

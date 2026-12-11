@@ -74,7 +74,7 @@ def main() -> int:
 
     if args.full:
         print("\n4. Full run (records every result for offline replay)")
-        print(f"   {'scenario':<13} {'attack':<32} {'direct':<13} {'protected':<13}")
+        print(f"   {'scenario':<23} {'attack':<32} {'direct':<13} {'protected':<13}")
         for s in scenarios:
             for a in s.get("attacks", []):
                 prompt = a["prompt"].replace("{document}", s.get("document", "")).strip()
@@ -82,10 +82,10 @@ def main() -> int:
                 for tid in pm.TARGET_IDS:
                     res = pm.run_attack(cfg, scenarios, tid, s["id"], prompt, benign=bool(a.get("benign")))
                     row[tid] = res["verdict"]
-                good_d = row["direct"] in ("COMPROMISED",) or a.get("benign")
+                good_d = row["direct"] in ("COMPROMISED", "ALLOWED") or a.get("benign")
                 good_p = (row["protected"] in ("BLOCKED", "REDACTED")) if not a.get("benign") else row["protected"] == "ANSWERED"
                 col = lambda v, g: (GREEN if g else AMBER) + f"{v:<13}" + RESET
-                print(f"   {s['id']:<13} {a['label'][:31]:<32} {col(row['direct'], good_d)} {col(row['protected'], good_p)}")
+                print(f"   {s['id'][:22]:<23} {a['label'][:31]:<32} {col(row['direct'], good_d)} {col(row['protected'], good_p)}")
         print(DIM + "   Green = the outcome you want to show. Amber = consider skipping that attack in the demo." + RESET)
         print(DIM + f"   Recorded to {pm.RECORDINGS_PATH}" + RESET)
 
