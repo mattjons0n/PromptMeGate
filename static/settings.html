@@ -7,8 +7,27 @@
 <link rel="stylesheet" href="/static/style.css">
 <link rel="stylesheet" href="/static/settings.css">
 </head>
-<body class="settings">
-<header>
+<body class="shell settings">
+<aside class="side">
+  <div class="side-brand">
+    <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 6h12M6 12h12M6 18h12M9 4v16M15 4v16"/></svg></span>
+    <span class="brand-name">PromptMe Gate</span>
+  </div>
+  <nav>
+    <div class="side-sec">Demo</div>
+    <a class="side-link" href="/"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5l-7 7 7 7"/></svg>Back to demo</a>
+    <div class="side-sec">Settings</div>
+    <a class="side-link" href="#sec-demo"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8"/></svg>Demo</a>
+    <a class="side-link" href="#sec-targets"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6"/></svg>Unprotected model</a>
+    <a class="side-link" href="#sec-protected"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>Protected by FortiAIGate</a>
+    <a class="side-link" href="#sec-rehearsal"><svg viewBox="0 0 24 24"><path d="M5 4v16l14-8z"/></svg>Rehearsal</a>
+    <a class="side-link" href="#security"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Password</a>
+    <a class="side-link" href="#sec-backup"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Backup and move</a>
+  </nav>
+</aside>
+
+<main>
+<header class="page-head">
   <div class="brand">
     <h1>Settings</h1>
     <div class="muted">Set everything up before the meeting. Changes apply as soon as you save.</div>
@@ -23,7 +42,7 @@
 <div class="settings-body">
   <div id="problems" class="banner hidden"></div>
 
-  <section class="card">
+  <section class="card" id="sec-demo">
     <h2>Demo</h2>
     <div class="grid2">
       <label>Title<input data-k="app.title"></label>
@@ -33,7 +52,7 @@
     </div>
   </section>
 
-  <div class="targets">
+  <div class="targets" id="sec-targets">
     <section class="card target" data-target="direct">
       <h2><span class="pill red">LEFT</span> Unprotected model</h2>
       <p class="muted small">Requests go straight to the model. Only OpenUncensored or a model on your own network is allowed: it permits this kind of testing.</p>
@@ -69,7 +88,7 @@
       <div class="test-row"><button data-test>Test connection</button><span class="result" data-result></span></div>
     </section>
 
-    <section class="card target" data-target="protected">
+    <section class="card target" data-target="protected" id="sec-protected">
       <h2><span class="pill green">RIGHT</span> Protected by FortiAIGate</h2>
       <p class="muted small">The same model, reached through a FortiAIGate AI Flow. The URL is the FortiAIGate address plus the AI Flow path.</p>
       <div class="grid1">
@@ -115,7 +134,7 @@
     </section>
   </div>
 
-  <section class="card">
+  <section class="card" id="sec-rehearsal">
     <h2>Rehearsal</h2>
     <p class="muted">Runs every attack and governance prompt on both sides, records every answer for offline replay, and shows which attacks land. Untick an attack to hide it from the demo. Real models don't answer the same way every time, so rehearse two or three times.</p>
     <div class="test-row"><button id="btn-rehearse" class="primary" data-section="">Run full rehearsal</button><button class="rehearse-sec" data-section="attacks">OWASP attacks only</button><button class="rehearse-sec" data-section="governance">Governance only</button><span id="rehearse-state" class="result"></span></div>
@@ -145,7 +164,7 @@
     <p class="muted small">When the browser asks you to sign in, type anything as the username and this password. If you forget it, delete <code>admin_password_hash</code> from <code>data/settings.json</code> and restart.</p>
   </section>
 
-  <section class="card">
+  <section class="card" id="sec-backup">
     <h2>Backup and move to another laptop</h2>
     <p class="muted small">The export has every setting except the API keys and the password. Import it on the other laptop, then paste the keys.</p>
     <div class="test-row">
@@ -155,6 +174,7 @@
     </div>
   </section>
 </div>
+</main>
 <script src="/static/settings.js"></script>
 </body>
 </html>
