@@ -58,7 +58,7 @@ async function save() {
     const resp = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(collect()) });
     const r = await resp.json();
     if (!r.ok) { $("save-state").textContent = r.error || "Could not save"; $("save-state").className = "small warn-text"; return; }
-    await load();
+    await load(); logStatus(false);
   } finally { $("btn-save").disabled = false; }
 }
 
@@ -259,3 +259,24 @@ $("pw-remove").onclick = async () => {
 loadSecurity();
 $("btn-save").onclick = save;
 load();
+
+async function logStatus(showRecords) {
+  try {
+    const r = await (await fetch("/api/settings/logs?limit=5")).json();
+    const st = r.status;
+    if (st.laptop_ip) $("lf-ip").textContent = st.laptop_ip;
+    const out = $("logs-state");
+    if (st.error) { out.className = "result bad"; out.textContent = st.error; }
+    else if (!st.running) { out.className = "result"; out.textContent = "Not listening (tick the box and Save)."; }
+    else if (!st.received) { out.className = "result warn"; out.textContent = `Listening on UDP ${st.port}. Nothing received yet.`; }
+    else { out.className = "result ok"; out.textContent = `Listening on UDP ${st.port}. ${st.received} records received from ${st.senders.join(", ")}, last ${new Date(st.last_at * 1000).toLocaleTimeString()}.`; }
+    if (showRecords) {
+      const pre = $("logs-raw"); pre.classList.remove("hidden");
+      pre.textContent = r.records.length ? r.records.map((x) => `[${new Date(x.at * 1000).toLocaleTimeString()} from ${x.from}]\n` +
+        (x.summary.length ? "Fields found: " + x.summary.map(([k, v]) => `${k}=${v}`).join(" | ") + "\n" : "No detector/policy fields recognised.\n") + x.raw).join("\n\n")
+        : "No records yet.";
+    }
+  } catch (e) { $("logs-state").className = "result bad"; $("logs-state").textContent = e.message; }
+}
+$("btn-logs").onclick = () => logStatus(true);
+logStatus(false);

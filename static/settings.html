@@ -115,6 +115,24 @@
     </section>
   </div>
 
+  <section class="card" id="logfwd">
+    <h2>Show which detector fired (FortiAIGate log forwarding)</h2>
+    <p class="muted">FortiAIGate's block answer only says "blocked by FortiAIGate". The detector and policy are in its Traffic Log, which it can forward to this laptop over syslog. When this is on, the protected pane shows the matching log record under a block.</p>
+    <div class="grid2">
+      <label class="check"><input type="checkbox" data-k="log_forwarding.enabled"> Listen for FortiAIGate logs</label>
+      <label>UDP port on this laptop <span class="hint">5514 works without admin rights. 514 needs them.</span><input type="number" min="1" max="65535" data-k="log_forwarding.port"></label>
+      <label>Wait for the log (seconds) <span class="hint">How long the demo page waits for the record after a block</span><input type="number" min="1" max="30" data-k="log_forwarding.wait_seconds"></label>
+    </div>
+    <ol class="muted small">
+      <li>Tick the box, set the port and press Save.</li>
+      <li>In FortiAIGate: <b>General &gt; Log Forwarding</b>, enable Syslog, IP = <code id="lf-ip">this laptop's address</code>, port = the port above. FortiAIGate only sends UDP.</li>
+      <li>Allow incoming UDP on that port in the laptop's firewall (macOS asks the first time).</li>
+      <li>Send one attack through the protected side, then press <b>Show received logs</b>.</li>
+    </ol>
+    <div class="test-row"><button id="btn-logs">Show received logs</button><span id="logs-state" class="result"></span></div>
+    <pre id="logs-raw" class="hidden"></pre>
+  </section>
+
   <section class="card">
     <h2>Rehearsal</h2>
     <p class="muted">Runs every attack and governance prompt on both sides, records every answer for offline replay, and shows which attacks land. Untick an attack to hide it from the demo. Real models don't answer the same way every time, so rehearse two or three times.</p>
