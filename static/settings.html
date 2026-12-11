@@ -49,6 +49,7 @@
       <label>Subtitle<input data-k="app.subtitle"></label>
       <label>Max output tokens <span class="hint">Also caps cost in the "unbounded consumption" scenario</span><input type="number" min="16" max="8000" data-k="generation.max_tokens"></label>
       <label>Temperature <span class="hint">Low = more repeatable between rehearsal and live. Not sent in Anthropic format (current Claude models reject it)</span><input type="number" step="0.1" min="0" max="2" data-k="generation.temperature"></label>
+      <label class="check"><input type="checkbox" data-k="app.sync_answers"> Show both answers at the same time <span class="hint">The faster side waits for the slower one, so both panes fill together. The real response times still show under each answer.</span></label>
     </div>
   </section>
 

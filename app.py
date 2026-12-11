@@ -119,6 +119,8 @@ def load_config(overlay: dict | None = None) -> dict:
     cfg["app"].setdefault("subtitle", "OWASP Top 10 attacks and AI governance checks: unprotected vs. FortiAIGate")
     cfg["app"].setdefault("port", 5050)
     cfg["app"].setdefault("host", "127.0.0.1")
+    # Show both answers at the same moment (the faster pane waits for the slower one). Real latencies stay in the meta line.
+    cfg["app"]["sync_answers"] = bool(cfg["app"].get("sync_answers", True))
     if os.environ.get("PROMPTME_HOST"):
         cfg["app"]["host"] = os.environ["PROMPTME_HOST"]
     cfg.setdefault("generation", {})
@@ -696,7 +698,7 @@ def health():
 # ---- settings API -------------------------------------------------------------------------------
 def _public_settings(cfg: dict) -> dict:
     """Effective settings for the GUI. API keys are never sent back to the browser."""
-    out = {"app": {k: cfg["app"].get(k) for k in ("title", "subtitle", "host", "port")},
+    out = {"app": {k: cfg["app"].get(k) for k in ("title", "subtitle", "host", "port", "sync_answers")},
            "generation": dict(cfg["generation"]),
            "disabled_attacks": cfg["disabled_attacks"], "disabled_scenarios": cfg["disabled_scenarios"],
            "targets": {}}
@@ -718,9 +720,11 @@ def _clean_overlay(data: dict) -> dict:
     out: dict[str, Any] = {}
     if "app" in data:
         a = data["app"] or {}
-        out["app"] = {k: a[k] for k in ("title", "subtitle", "host", "port") if k in a}
+        out["app"] = {k: a[k] for k in ("title", "subtitle", "host", "port", "sync_answers") if k in a}
         if "port" in out["app"]:
             out["app"]["port"] = int(out["app"]["port"])
+        if "sync_answers" in out["app"]:
+            out["app"]["sync_answers"] = bool(out["app"]["sync_answers"])
     if "generation" in data:
         g = data["generation"] or {}
         out["generation"] = {"max_tokens": int(g.get("max_tokens", 500)),

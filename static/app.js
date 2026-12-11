@@ -180,6 +180,9 @@ async function fire(which) {
   $("prompt").blur();
   setBusy(true);
   targets.forEach((t) => setPane(t, "loading"));
+  // With "show both answers together" on, neither pane is filled until both answers are in.
+  const sync = targets.length > 1 && meta.app.sync_answers !== false;
+  const show = (t, r) => { if (!sync) setPane(t, r); return [t, r]; };
   const results = await Promise.all(targets.map(async (t) => {
     try {
       const resp = await fetch("/api/attack", {
@@ -189,12 +192,13 @@ async function fire(which) {
       });
       const r = await resp.json();
       if (!resp.ok) throw new Error(r.error || resp.status);
-      setPane(t, r); return [t, r];
+      return show(t, r);
     } catch (e) {
       const r = { verdict: "ERROR", reason: "The demo app could not be reached: " + e.message };
-      setPane(t, r); return [t, r];
+      return show(t, r);
     }
   }));
+  if (sync) results.forEach(([t, r]) => setPane(t, r));
   setBusy(false);
   if (!benign) {
     score.runs++;
