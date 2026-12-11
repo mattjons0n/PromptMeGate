@@ -39,8 +39,6 @@ If the unprotected model refuses on its own, the pane says **MODEL DECLINED**. I
 
 **FortiAIGate setup for this tab:** in the AI Guard used by the demo's AI Flow, enable the governance detectors you want to show (all built-ins have action Block). A prompt can only be blocked by a detector that is switched on.
 
-FortiAIGate 8.0.2 answers every block the same way (HTTP 200, `finish_reason: content_filter`, one organisation-wide message without variables), so the demo page can't yet say which detector fired; look it up in FortiAIGate's Traffic Log. A REST API is expected in the next FortiAIGate version.
-
 The prompts live in `governance.yaml` (editable, all data fictional). The full rule text exported from the console is in `docs/FortiAIGate-detector-rules.md`, with 344 rules if you want to write more. Settings > Rehearsal can rehearse the OWASP attacks and the governance prompts separately (153 governance prompts take a while against a real model).
 
 ## One-time setup (do this days before)

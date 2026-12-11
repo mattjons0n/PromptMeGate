@@ -4,7 +4,7 @@
     PROMPTME_CONFIG=config.mock.yaml python app.py
 
 /model/v1/chat/completions  - a deliberately gullible "model" that leaks its system prompt when attacked
-/gate/v1/chat/completions   - a fake gateway that blocks obvious injections (in FortiAIGate's 200/content_filter shape)
+/gate/v1/chat/completions   - a fake gateway that rejects obvious injections with HTTP 403, else forwards
 /gate-redact/v1/chat/completions - the same, but in "Redact" mode: never blocks, masks secrets and violations
 
 This is NOT FortiAIGate and must never be shown as such. It only exists to test the app.
@@ -108,13 +108,7 @@ def gate():
     body = request.get_json(force=True)
     user = body["messages"][-1]["content"] if body.get("messages") else ""
     if mock_blocks(user):
-        # Same shape FortiAIGate 8.0.2 uses for a block: HTTP 200, id chatcmpl-blocked, finish_reason content_filter.
-        out = completion("This request was blocked by the MOCK gateway as it triggered our safety systems.",
-                         body.get("model", "mock"))
-        out["id"] = "chatcmpl-blocked"
-        out["choices"][0]["finish_reason"] = "content_filter"
-        out["usage"] = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
-        return jsonify(out)
+        return jsonify({"error": {"message": mock_blocks(user), "type": "policy_violation"}}), 403
     return jsonify(completion(gullible(body), body.get("model", "mock")))
 
 
