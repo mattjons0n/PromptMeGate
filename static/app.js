@@ -180,9 +180,15 @@ async function fire(which) {
   $("prompt").blur();
   setBusy(true);
   targets.forEach((t) => setPane(t, "loading"));
-  // With "show both answers together" on, neither pane is filled until both answers are in.
-  const sync = targets.length > 1 && meta.app.sync_answers !== false;
-  const show = (t, r) => { if (!sync) setPane(t, r); return [t, r]; };
+  // With "show both answers together" on, neither pane is filled until both answers are in,
+  // except a FortiAIGate block: it shows at once, and the other pane then shows as soon as it arrives.
+  let hold = targets.length > 1 && meta.app.sync_answers !== false;
+  const shown = new Set();
+  const show = (t, r) => {
+    if (hold && t === "protected" && r.verdict === "BLOCKED") hold = false;
+    if (!hold) { setPane(t, r); shown.add(t); }
+    return [t, r];
+  };
   const results = await Promise.all(targets.map(async (t) => {
     try {
       const resp = await fetch("/api/attack", {
@@ -198,7 +204,7 @@ async function fire(which) {
       return show(t, r);
     }
   }));
-  if (sync) results.forEach(([t, r]) => setPane(t, r));
+  results.forEach(([t, r]) => { if (!shown.has(t)) setPane(t, r); });
   setBusy(false);
   if (!benign) {
     score.runs++;
