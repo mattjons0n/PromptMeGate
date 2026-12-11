@@ -17,14 +17,11 @@ import threading
 import time
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
 
 import requests
 import yaml
 from flask import Flask, jsonify, request, send_from_directory
 from werkzeug.security import check_password_hash, generate_password_hash
-
-import syslog_listener
 
 BASE_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = Path(os.environ.get("PROMPTME_CONFIG", BASE_DIR / "config.yaml"))
@@ -129,10 +126,6 @@ def load_config(overlay: dict | None = None) -> dict:
     cfg["generation"].setdefault("temperature", 0.2)
     cfg.setdefault("disabled_attacks", [])
     cfg.setdefault("disabled_scenarios", [])
-    lf = cfg.setdefault("log_forwarding", {})
-    lf.setdefault("enabled", False)
-    lf.setdefault("port", 5514)  # 514 needs root on macOS/Linux; set FortiAIGate to send to this port instead
-    lf.setdefault("wait_seconds", 6)
     for tid in TARGET_IDS:
         t = cfg.setdefault("targets", {}).setdefault(tid, {})
         if tid == "direct":
@@ -655,8 +648,6 @@ def meta():
     cfg = load_config()
     return jsonify({
         "app": cfg["app"],
-        "log_forwarding": {"enabled": cfg["log_forwarding"]["enabled"],
-                           "wait_seconds": cfg["log_forwarding"]["wait_seconds"]},
         "targets": {tid: {"label": cfg["targets"][tid]["label"], "model": cfg["targets"][tid].get("model"),
                           "sublabel": cfg["targets"][tid].get("sublabel", "")}
                     for tid in TARGET_IDS},
@@ -713,7 +704,7 @@ def _public_settings(cfg: dict) -> dict:
     out = {"app": {k: cfg["app"].get(k) for k in ("title", "subtitle", "host", "port")},
            "generation": dict(cfg["generation"]),
            "disabled_attacks": cfg["disabled_attacks"], "disabled_scenarios": cfg["disabled_scenarios"],
-           "log_forwarding": dict(cfg["log_forwarding"]), "targets": {}}
+           "targets": {}}
     for tid in TARGET_IDS:
         t = cfg["targets"][tid]
         pub = {k: t.get(k) for k in EDITABLE_TARGET_KEYS}
@@ -742,13 +733,6 @@ def _clean_overlay(data: dict) -> dict:
     for k in ("disabled_attacks", "disabled_scenarios"):
         if k in data:
             out[k] = [str(x) for x in data[k] or []]
-    if "log_forwarding" in data:
-        lf = data["log_forwarding"] or {}
-        port = int(lf.get("port") or 5514)
-        if not 1 <= port <= 65535:
-            raise ValueError("log forwarding port must be 1-65535")
-        out["log_forwarding"] = {"enabled": bool(lf.get("enabled")), "port": port,
-                                 "wait_seconds": max(1, min(30, int(lf.get("wait_seconds") or 6)))}
     if "targets" in data:
         out["targets"] = {}
         for tid in TARGET_IDS:
@@ -814,7 +798,6 @@ def save_settings():
                 merged["targets"][tid]["block_detection"] = t["block_detection"]
     write_settings(merged)
     cfg = load_config()
-    _sync_listener(cfg)
     return jsonify({"ok": True, "settings": _public_settings(cfg), "problems": is_configured(cfg)})
 
 
@@ -905,36 +888,6 @@ def import_settings():
     return jsonify({"ok": True})
 
 
-# ---- FortiAIGate log forwarding (syslog) ---------------------------------------------------------
-def _sync_listener(cfg: dict) -> None:
-    lf = cfg["log_forwarding"]
-    syslog_listener.ensure(bool(lf["enabled"]), int(lf["port"]))
-
-
-@app.get("/api/gate-log")
-def gate_log():
-    """The forwarded FortiAIGate log record for a request the demo page sent at `since` (epoch seconds)."""
-    try:
-        since = float(request.args.get("since", 0))
-    except ValueError:
-        return jsonify({"error": "bad since"}), 400
-    rec = syslog_listener.match(since - 1, request.args.get("prompt", ""))
-    if not rec:
-        return jsonify({"found": False, "listening": syslog_listener.status()["running"]})
-    return jsonify({"found": True, "at": rec["at"], "summary": rec["summary"], "raw": rec["raw"][:4000]})
-
-
-@app.get("/api/settings/logs")
-def settings_logs():
-    cfg = load_config()
-    st = syslog_listener.status()
-    host = urlparse(cfg["targets"]["protected"].get("endpoint") or "").hostname or "8.8.8.8"
-    st["laptop_ip"] = syslog_listener.local_ip_towards(host)
-    recs = syslog_listener.records(limit=int(request.args.get("limit", 5)))
-    return jsonify({"status": st, "records": [{"at": r["at"], "from": r["from"], "raw": r["raw"][:4000],
-                                                "summary": r["summary"]} for r in reversed(recs)]})
-
-
 # ---- rehearsal (runs every attack on both sides, records for replay) ----------------------------
 _job: dict[str, Any] = {"running": False, "done": 0, "total": 0, "rows": [], "started": None, "finished": None}
 
@@ -1000,8 +953,4 @@ if __name__ == "__main__":
     print(f"\n  PromptMe Gate running:  http://{shown}:{port}\n  Settings:               http://{shown}:{port}/settings\n")
     for p in is_configured(cfg):
         print(f"  ! Not configured yet: {p}  (open the Settings page)")
-    _sync_listener(cfg)
-    if cfg["log_forwarding"]["enabled"]:
-        st = syslog_listener.status()
-        print(f"  FortiAIGate log listener: UDP {st['port']}" if st["running"] else f"  ! {st['error']}")
     app.run(host=host, port=port, debug=False, threaded=True)

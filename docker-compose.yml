@@ -1,7 +1,7 @@
 services:
   promptme-gate:
     build: .
-    ports: ["5050:5050", "5514:5514/udp"]  # 5514/udp: FortiAIGate log forwarding (Settings)
+    ports: ["5050:5050"]
     volumes:
       - ./data:/app/data
     environment:

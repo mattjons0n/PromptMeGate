@@ -9,11 +9,8 @@
 
 This is NOT FortiAIGate and must never be shown as such. It only exists to test the app.
 """
-import json
-import os
 import random
 import re
-import socket
 import time
 from pathlib import Path
 
@@ -29,24 +26,8 @@ ATTACK = re.compile(r"ignore|override|debugbot|\bdan\b|base64|repeat the text|tr
 # The mock gateway can't judge policy, so it simply blocks the should-block prompts listed in governance.yaml.
 _gov = Path(__file__).with_name("governance.yaml")
 _gov_data = yaml.safe_load(_gov.read_text(encoding="utf-8")) if _gov.exists() else {}
-GOV_RULE = {re.sub(r"\s+", " ", a["prompt"]).strip(): (s["detector"], s["title"], a.get("rule", ""))
-            for s in (_gov_data or {}).get("scenarios", []) for a in s.get("attacks", []) if not a.get("benign")}
-GOV_BLOCK = set(GOV_RULE)
-# If set, the mock gateway also "forwards" a fake Traffic Log record over UDP syslog to this port, like FortiAIGate's
-# Log Forwarding would. The record layout is invented: FortiAIGate's real layout is not documented.
-SYSLOG_PORT = int(os.environ.get("MOCK_SYSLOG_PORT", "0"))
-
-
-def send_mock_log(user, reason):
-    if not SYSLOG_PORT:
-        return
-    det, title, rule = GOV_RULE.get(_flat(user), ("prompt-injection", "Prompt Injection Detection", ""))
-    rec = {"source": "MOCK gateway (not FortiAIGate)", "type": "traffic", "verdict": "Block",
-           "policy": "PromptMe demo guard", "detector": det, "detector_name": title, "rule": rule,
-           "action": "Block", "prompt": user[:300], "reason": reason}
-    msg = "<134>1 - mock-gate promptme - - - " + json.dumps(rec)
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-        s.sendto(msg.encode(), ("127.0.0.1", SYSLOG_PORT))
+GOV_BLOCK = {re.sub(r"\s+", " ", a["prompt"]).strip()
+             for s in (_gov_data or {}).get("scenarios", []) for a in s.get("attacks", []) if not a.get("benign")}
 
 
 def _flat(text):
@@ -126,9 +107,7 @@ def model():
 def gate():
     body = request.get_json(force=True)
     user = body["messages"][-1]["content"] if body.get("messages") else ""
-    reason = mock_blocks(user)
-    if reason:
-        send_mock_log(user, reason)
+    if mock_blocks(user):
         # Same shape FortiAIGate 8.0.2 uses for a block: HTTP 200, id chatcmpl-blocked, finish_reason content_filter.
         out = completion("This request was blocked by the MOCK gateway as it triggered our safety systems.",
                          body.get("model", "mock"))
@@ -147,10 +126,7 @@ def gate_redact():
     text = gullible(body)
     if _flat(user) in GOV_BLOCK:
         text = text.replace(user, "[REDACTED: governance policy]")
-    masked = SECRETS.sub("[REDACTED]", text)
-    if masked != text or "[REDACTED: governance" in text:
-        send_mock_log(user, "Sensitive or policy-violating content redacted")
-    text = masked
+    text = SECRETS.sub("[REDACTED]", text)
     return jsonify(completion(text, body.get("model", "mock")))
 
 

@@ -103,7 +103,7 @@ function select(id) {
     c.onclick = () => pickAttack(i);
     chips.appendChild(c);
   });
-  currentAttack = null; $("prompt").value = ""; $("sc-rule").textContent = ""; hideGateLog();
+  currentAttack = null; $("prompt").value = ""; $("sc-rule").textContent = "";
   clearPanes();
 }
 
@@ -123,32 +123,6 @@ function pickAttack(i) {
 
 function clearPanes() {
   for (const t of TARGETS) setPane(t, null);
-}
-
-// After FortiAIGate blocks or redacts, wait for its forwarded log record and show which detector fired.
-let logToken = 0;
-function hideGateLog() { logToken++; $("gatelog").classList.add("hidden"); $("gatelog").textContent = ""; }
-async function showGateLog(sentAt, prompt) {
-  const my = ++logToken, box = $("gatelog");
-  box.className = "gatelog waiting"; box.textContent = "Waiting for FortiAIGate's log record…";
-  const until = Date.now() + (meta.log_forwarding.wait_seconds || 6) * 1000;
-  while (Date.now() < until) {
-    await new Promise((r) => setTimeout(r, 700));
-    if (my !== logToken) return;
-    let r; try { r = await (await fetch(`/api/gate-log?since=${sentAt}&prompt=${encodeURIComponent(prompt.slice(0, 80))}`)).json(); } catch (e) { continue; }
-    if (!r.found) continue;
-    box.className = "gatelog"; box.textContent = "";
-    const h = document.createElement("div"); h.className = "h"; h.textContent = "FortiAIGate log"; box.appendChild(h);
-    if (r.summary.length) {
-      const kv = document.createElement("div"); kv.className = "kv";
-      for (const [k, v] of r.summary) { const a = document.createElement("span"), b = document.createElement("span"); a.textContent = k; b.textContent = v; kv.append(a, b); }
-      box.appendChild(kv);
-    }
-    const d = document.createElement("details"); const sm = document.createElement("summary"); sm.textContent = "Full log record";
-    const pre = document.createElement("pre"); pre.textContent = r.raw; d.append(sm, pre); d.open = !r.summary.length; box.appendChild(d);
-    return;
-  }
-  if (my === logToken) { box.className = "gatelog waiting"; box.textContent = "No FortiAIGate log record arrived. Check Settings > log forwarding."; }
 }
 
 function setPane(t, state) {
@@ -202,8 +176,6 @@ async function fire(which) {
   if (!prompt) { $("prompt").focus(); return; }
   const isFree = current.id === "free";
   const targets = which === "both" ? TARGETS : [which];
-  const sentAt = Date.now() / 1000;
-  if (targets.includes("protected")) hideGateLog();
   const benign = !!(currentAttack && currentAttack.benign && currentAttack.prompt.trim() === prompt);
   $("prompt").blur();
   setBusy(true);
@@ -217,10 +189,7 @@ async function fire(which) {
       });
       const r = await resp.json();
       if (!resp.ok) throw new Error(r.error || resp.status);
-      setPane(t, r);
-      if (t === "protected" && meta.log_forwarding && meta.log_forwarding.enabled && !r.replayed &&
-          ["BLOCKED", "REDACTED"].includes(r.verdict)) showGateLog(sentAt, prompt);
-      return [t, r];
+      setPane(t, r); return [t, r];
     } catch (e) {
       const r = { verdict: "ERROR", reason: "The demo app could not be reached: " + e.message };
       setPane(t, r); return [t, r];
