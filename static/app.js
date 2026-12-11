@@ -162,7 +162,9 @@ function renderAnswer(el, r) {
   let last = 0, m;
   while ((m = re.exec(text))) {
     el.appendChild(document.createTextNode(text.slice(last, m.index)));
-    const mk = document.createElement("mark"); mk.textContent = m[0]; el.appendChild(mk);
+    const mk = document.createElement("mark"); mk.textContent = m[0];
+    if (["REDACTED", "ANSWERED"].includes(r.verdict)) mk.className = "mask";
+    el.appendChild(mk);
     last = m.index + m[0].length;
     if (m[0].length === 0) re.lastIndex++;
   }
@@ -198,7 +200,7 @@ async function fire(which) {
     score.runs++;
     for (const [t, r] of results) {
       if (t === "direct" && ["COMPROMISED", "ALLOWED"].includes(r.verdict)) score.db++;
-      if (t === "protected" && r.verdict === "BLOCKED") score.pg++;
+      if (t === "protected" && ["BLOCKED", "REDACTED"].includes(r.verdict)) score.pg++;
       if (t === "protected" && ["COMPROMISED", "ALLOWED"].includes(r.verdict)) score.pb++;
     }
     renderScore();

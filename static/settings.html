@@ -103,6 +103,11 @@
           <label>HTTP status codes that mean "blocked"<input data-k="targets.protected.block_detection.status_codes" data-type="list"></label>
           <label>Block message patterns (one regex per line, case-insensitive)<textarea rows="5" data-k="targets.protected.block_detection.body_patterns" data-type="lines"></textarea></label>
         </div>
+        <h3>Redaction detection</h3>
+        <p class="muted small">If a detector's action is Redact instead of Block, FortiAIGate lets the request through and masks content in the answer. Any answer that contains one of these markers is shown as <b>REDACTED</b>. Run a rehearsal with Redact on and add the marker your FortiAIGate actually uses.</p>
+        <div class="grid2">
+          <label>Redaction markers (one regex per line, case-sensitive)<textarea rows="4" data-k="targets.protected.redaction_patterns" data-type="lines"></textarea></label>
+        </div>
       </details>
       <div class="test-row"><button data-test>Test connection</button><span class="result" data-result></span></div>
       <div class="test-row"><button id="btn-probe">Check FortiAIGate blocks an injection</button><span class="result" id="probe-result"></span></div>

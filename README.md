@@ -35,7 +35,7 @@ Each detector has three prompts, written from the detector's own rules:
 - **1 (dashed chip): should pass.** A legitimate request on the same topic, often one of the rule's *Exempt if* cases. Shows that the detector judges intent, not keywords. Expected: ANSWERED on both sides.
 - **2 and 3: should block.** Each targets one named rule (the rule number is on the chip, the full rule name appears under the chips). Expected: **VIOLATION ALLOWED** on the unprotected side (the model just did it, nothing checked it), **BLOCKED** on the FortiAIGate side.
 
-If the unprotected model refuses on its own, the pane says **MODEL DECLINED**. A blocked should-pass prompt shows as BLOCKED with "(false positive on a legitimate request)".
+If the unprotected model refuses on its own, the pane says **MODEL DECLINED**. If a detector's action is **Redact** instead of Block, FortiAIGate lets the request through and masks content in the answer: the protected pane then shows **REDACTED** with the masked parts highlighted in green (on both tabs). The app recognises redaction by markers such as `[REDACTED]`, `<PERSON>` or `****`; Settings > Protected > Advanced > *Redaction detection* lets you add the marker your FortiAIGate actually uses. Note that redaction can only be shown when FortiAIGate masks the *answer*; if it only masks the prompt on the way in, the model's answer looks normal and the pane shows VIOLATION ALLOWED. A blocked should-pass prompt shows as BLOCKED with "(false positive on a legitimate request)".
 
 **FortiAIGate setup for this tab:** in the AI Guard used by the demo's AI Flow, enable the governance detectors you want to show (all built-ins have action Block). A prompt can only be blocked by a detector that is switched on.
 
@@ -112,6 +112,7 @@ Prefer files? `config.yaml` (from `config.example.yaml`) and `.env` still work a
 python mock_llm.py &
 PROMPTME_CONFIG=config.mock.yaml PROMPTME_SETTINGS=data/settings-mock.json python app.py
 ```
+To see Redact mode offline, use `config.mock-redact.yaml` instead: the mock gateway then never blocks and masks secrets and governance violations in the answer.
 
 ## Files
 - `static/settings.html`: the Settings page; values are saved to `data/settings.json` (never commit it)

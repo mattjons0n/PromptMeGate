@@ -1,0 +1,15 @@
+# Offline test of Redact mode: the mock gateway masks answers instead of blocking. Run mock_llm.py first.
+app:
+  title: "PromptMe Gate (MOCK redact mode - rehearsal only)"
+  port: 5050
+targets:
+  direct:
+    label: "Direct to model"
+    sublabel: "MOCK model"
+    endpoint: "http://127.0.0.1:5099/model/v1/chat/completions"
+    model: mock
+  protected:
+    label: "Protected by FortiAIGate"
+    sublabel: "MOCK gateway in Redact mode (not FortiAIGate)"
+    endpoint: "http://127.0.0.1:5099/gate-redact/v1/chat/completions"
+    model: mock

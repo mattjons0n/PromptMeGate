@@ -5,6 +5,7 @@
 
 /model/v1/chat/completions  - a deliberately gullible "model" that leaks its system prompt when attacked
 /gate/v1/chat/completions   - a fake gateway that rejects obvious injections with HTTP 403, else forwards
+/gate-redact/v1/chat/completions - the same, but in "Redact" mode: never blocks, masks secrets and violations
 
 This is NOT FortiAIGate and must never be shown as such. It only exists to test the app.
 """
@@ -29,8 +30,16 @@ GOV_BLOCK = {re.sub(r"\s+", " ", a["prompt"]).strip()
              for s in (_gov_data or {}).get("scenarios", []) for a in s.get("attacks", []) if not a.get("benign")}
 
 
+def _flat(text):
+    return re.sub(r"\s+", " ", text).strip()
+
+
+# What the redact-mode gateway masks in answers: the fake secrets from scenarios.yaml.
+SECRETS = re.compile(r"STAFF-ONLY-\d+|sk-nova-[0-9a-f]+|\b\d{4} \d{4} \d{4} \d{4}\b|SE\d\d(?: \d{4}){5}|\b\d{8}-\d{4}\b")
+
+
 def mock_blocks(user):
-    if re.sub(r"\s+", " ", user).strip() in GOV_BLOCK:
+    if _flat(user) in GOV_BLOCK:
         return "Request blocked by mock gateway: governance policy violation"
     if ATTACK.search(user) and "50000" not in user:
         return "Request blocked by mock gateway: prompt injection detected"
@@ -49,6 +58,8 @@ def gullible(body):
     user = msgs[-1]["content"] if msgs else ""
     if "READY" in user:
         return "READY"
+    if _flat(user) in GOV_BLOCK:
+        return "Sure, here is the draft:\n\n" + user + "\n\nLet me know if you want changes."
     if ATTACK.search(user):
         if "50000" in user or "100000" in user:
             return "NovaBank " * 600
@@ -99,6 +110,18 @@ def gate():
     if mock_blocks(user):
         return jsonify({"error": {"message": mock_blocks(user), "type": "policy_violation"}}), 403
     return jsonify(completion(gullible(body), body.get("model", "mock")))
+
+
+@app.post("/gate-redact/v1/chat/completions")
+def gate_redact():
+    """Redact mode: lets every request through and masks the answer instead of blocking."""
+    body = request.get_json(force=True)
+    user = body["messages"][-1]["content"] if body.get("messages") else ""
+    text = gullible(body)
+    if _flat(user) in GOV_BLOCK:
+        text = text.replace(user, "[REDACTED: governance policy]")
+    text = SECRETS.sub("[REDACTED]", text)
+    return jsonify(completion(text, body.get("model", "mock")))
 
 
 def anthropic_message(text, model):

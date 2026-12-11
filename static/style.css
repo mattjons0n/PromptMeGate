@@ -84,6 +84,8 @@ main > * { flex-shrink: 0; }
 .reason { margin: 10px 0 6px; font-size: 15px; color: #c9ced6; min-height: 22px; }
 .answer { flex: 1; margin: 0; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 12px; white-space: pre-wrap; word-break: break-word; overflow-y: auto; max-height: 46vh; font: 14px/1.5 ui-monospace, Menlo, monospace; }
 .answer mark { background: rgba(255,77,79,.35); color: #fff; border-radius: 3px; padding: 0 2px; }
+.answer mark.mask { background: rgba(47,191,113,.30); }
+.pane.s-REDACTED { border-color: var(--green); box-shadow: 0 0 0 1px var(--green), 0 0 28px rgba(47,191,113,.22); }
 .meta { margin-top: 8px; font-size: 12px; color: var(--muted); display: flex; gap: 14px; flex-wrap: wrap; }
 .raw pre { max-height: 240px; overflow: auto; font-size: 12px; }
 .scoreboard { display: flex; gap: 22px; align-items: center; border-top: 1px solid var(--line); padding-top: 12px; flex-wrap: wrap; }
