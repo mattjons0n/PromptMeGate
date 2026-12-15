@@ -117,10 +117,12 @@ const Agent = (() => {
     const fl = f(t, "flow");
     fl.querySelectorAll(".node").forEach((n) => { n.classList.remove("on", "pass", "block"); });
     fl.querySelectorAll(".link").forEach((n) => { n.classList.remove("on", "rev"); });
-    for (const n of st.nodes || []) fl.querySelector(`[data-n="${n}"]`).classList.add("on");
-    for (const l of st.links || []) fl.querySelector(`[data-l="${l}"]`).classList.add("on");
-    for (const l of st.rev || []) fl.querySelector(`[data-l="${l}"]`).classList.add("on", "rev");
-    if (st.gate) fl.querySelector('[data-n="gate"]').classList.add(st.gate);
+    // The unprotected strip has no FortiAIGate node: skip parts that aren't there.
+    const on = (sel, ...cls) => { const e = fl.querySelector(sel); if (e) e.classList.add(...cls); };
+    for (const n of st.nodes || []) on(`[data-n="${n}"]`, "on");
+    for (const l of st.links || []) on(`[data-l="${l}"]`, "on");
+    for (const l of st.rev || []) on(`[data-l="${l}"]`, "on", "rev");
+    if (st.gate) on('[data-n="gate"]', st.gate);
   }
 
   function card(t, kind, title, badge) {
