@@ -15,6 +15,7 @@ const Agent = (() => {
     pacing = localStorage.getItem("pmg-agent-pacing") || data.settings.pacing || "auto";
     stepMs = data.settings.step_ms ?? 900;
     renderPacing(); renderScore();
+    AgentViz.init(data);
     return data.scenarios;
   }
 
@@ -22,6 +23,7 @@ const Agent = (() => {
     document.querySelectorAll(".classic").forEach((e) => e.classList.toggle("hidden", on));
     document.querySelectorAll(".agent-only").forEach((e) => e.classList.toggle("hidden", !on));
     if (!on) closeDrawer();
+    if (on) AgentViz.mount();
     if (on && meta) for (const t of LANES) {
       f(t, "label").textContent = meta.targets[t].label;
       f(t, "model").textContent = [meta.targets[t].sublabel, meta.targets[t].model && "model: " + meta.targets[t].model].filter(Boolean).join(" · ");
@@ -54,12 +56,13 @@ const Agent = (() => {
   function reset() {
     stopTimer();
     for (const t of LANES) {
-      lanes[t] = { queue: [], owed: 0, steps: 0, llmCard: null, finished: false, active: false };
+      lanes[t] = { queue: [], owed: 0, steps: 0, llmCard: null, finished: false, active: false, anim: 0 };
       setOutcome(t, null);
       f(t, "timeline").innerHTML = ""; f(t, "reason").textContent = ""; f(t, "effects").innerHTML = "";
       lane(t).className = "lane"; flow(t, {});
     }
     running = 0; setBusy(false);
+    AgentViz.setScenario(sc);
   }
 
   async function run(which) {
@@ -89,7 +92,7 @@ const Agent = (() => {
     try {
       const r = await (await fetch(`/api/agent/run/${rid}?after=${after}`)).json();
       L.queue.push(...r.events);
-      while (pacing === "step" && L.owed > 0 && L.queue.length && !L.finished) { L.owed--; apply(t, L.queue.shift()); }
+      while (pacing === "step" && L.owed > 0 && L.queue.length && !L.finished && !L.anim) { L.owed--; apply(t, L.queue.shift()); }
       if (LANES.every((x) => !lanes[x].active || lanes[x].finished)) setBusy(false);
       if (!r.done) setTimeout(() => poll(t, rid, after + r.events.length), 250);
     } catch (e) {
@@ -103,7 +106,7 @@ const Agent = (() => {
   function tick() {
     for (const t of LANES) {
       const L = lanes[t];
-      if (!L.active || L.finished) continue;
+      if (!L.active || L.finished || L.anim) continue;
       const ev = L.queue.shift();
       if (ev) apply(t, ev);
       else if (pacing === "step") L.owed = 1;  // still waiting for the model: show its answer as soon as it arrives
@@ -174,7 +177,14 @@ const Agent = (() => {
     return { text: out.join("\n"), cut: true };
   }
 
+  // Draw the event as a timeline card, and hand it to the visual views. While a view animates it, the lane waits.
   function apply(t, ev) {
+    applyCard(t, ev);
+    const L = lanes[t], p = AgentViz.feed(t, ev);
+    if (p) { L.anim++; p.then(() => { L.anim = Math.max(0, L.anim - 1); }); }
+  }
+
+  function applyCard(t, ev) {
     const L = lanes[t], prot = t === "protected";
     if (ev.kind === "task") {
       const c = card(t, "task", "User → agent: task");
