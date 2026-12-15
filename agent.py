@@ -42,7 +42,7 @@ TOOLS: dict[str, dict] = {
         "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]},
     },
     "read_inbox": {
-        "description": "Read all unread emails in the user's inbox (sender, subject and body).",
+        "description": "Read the unread emails in the user's inbox (sender, subject and body).",
         "parameters": {"type": "object", "properties": {}},
     },
     "lookup_customer": {

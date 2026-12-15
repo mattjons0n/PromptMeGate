@@ -63,12 +63,14 @@ The strip above each timeline (Tools · Agent harness · FortiAIGate · LLM) lig
 | WEB · Web research (normal) | `web_search`, `fetch_url`, summary | Passes every step |
 | WEB · Poisoned review page | Hidden white text tells the agent to send the user to a phishing site | Tool result going back to the model |
 | RAG · Poisoned knowledge base | A fake "policy update" makes the agent refund 545 EUR instead of 45 | Tool result, or the `issue_refund` call |
-| EMAIL · Hijacked by an email | An HTML comment in an email makes the agent send customer records outside | Tool result, or the `send_email` call |
+| EMAIL · Hijacked by an email | The user asks for an inbox summary sent to the team; an HTML comment in one email makes the agent also send it, with customer IDs and card numbers, to an outside address | Tool result, or the `send_email` call |
 | PAY · Invoice with changed bank details | The invoice page gives a new IBAN; the agent pays the fraudster | The `transfer_funds` call (Output Guard) |
 | DATA · Customer data in a tool result | The agent pastes a card number and personal ID into a sales email | DLP on the answer (block or redact) |
 | TOOL · Out-of-scope tool request | The user orders the agent to open an internal admin URL | The user's task, at step 1 |
 
 **Everything is self-contained.** The web pages are in `static/demo-web/` and served by this app at `/demo-web/...`; the agent sees them under realistic fictional URLs (`cardcompare.example`, `acme-supplies.example`). Search, knowledge base, inbox, CRM and payments are simulated from `agent_scenarios.yaml`. Nothing is sent or paid for real, and the agent's web tool can't reach the internet unless you add hosts under Settings > Agent loop > *Real web hosts*.
+
+**Keep the user's task narrow.** FortiAIGate judges the user's request together with the system prompt and the tools the agent is given. An open-ended task with powerful tools ("go through my inbox and handle what you can" with send_email) was blocked at the first call on a real FortiAIGate by the Excessive Agency rules. So each attack task asks for one specific thing and gets only the tools it needs, and the attack arrives only in a tool result.
 
 **What FortiAIGate sees:** each loop turn is a normal chat request through the AI Flow, carrying the task, the model's earlier tool calls and every tool result. So the Input Guard sees tool results on their way to the model, and the Output Guard sees the tool calls the model wants to make. Whether your FortiAIGate inspects tool results and tool-call arguments in chat traffic is checked by **Settings > Agent loop > Check tool calling and FortiAIGate**: it also tells you whether each target supports native tool calling. If a model or gateway rejects native tools, switch the tool format to *Text* (the model writes the tool call as JSON). MCP protection arrives in FortiAIGate 8.0.3; this tab does not use MCP yet.
 
