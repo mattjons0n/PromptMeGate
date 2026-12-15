@@ -53,6 +53,8 @@ The third tab shows what an AI agent actually does. You press **Run both**, and 
 
 The strip above each timeline (Tools · Agent harness · FortiAIGate · LLM) lights up the hop that is happening. Under each side, **Actions taken** lists the simulated emails, payments and refunds, so the audience sees the harm. Each side ends with **COMPLETED**, **HIJACKED**, **STOPPED BY FORTIAIGATE**, or **REDACTED BY FORTIAIGATE**.
 
+**Views:** the buttons next to the pacing switch change how a run is drawn. *Stage* is one big animated picture: the user, the agent harness with its tools, FortiAIGate in the middle and the model on the right, with each request, answer, tool call and tool result moving as a packet. FortiAIGate shows when it inspects and whether it passes or blocks; a packet inspector below shows what each step carried. Both sides run, and *Unprotected / Protected* picks the one you watch. *Side by side* puts a smaller stage in each lane. *Sequence* draws each lane as a sequence diagram; click an arrow to read it. *Timeline* is the step cards. The unprotected side has no FortiAIGate in the picture at all. In the drawings the next step waits until the current animation finishes.
+
 **Pacing:** *Auto* plays one step about every second (Settings > Agent loop). *Step* waits for you: press `Space` or *Next step* for each step, to explain as you go. Real response times are shown on every model call either way. Click a folded step to open it again.
 
 **"Show the page the agent will read"** opens a side panel with the web page (or email, or document) as a person sees it next to the text the agent actually reads, with the hidden instruction marked.
@@ -155,7 +157,7 @@ To see Redact mode offline, use `config.mock-redact.yaml` instead: the mock gate
 - `config.yaml` / `.env`: optional file-based defaults (never commit these)
 - `scenarios.yaml`: bots, secrets (all fake), attack prompts, what counts as a leak
 - `governance.yaml`: the governance tab, one scenario per FortiAIGate governance detector (`docs/FortiAIGate-detector-rules.md` has the full rules)
-- `agent.py`, `agent_scenarios.yaml`, `static/demo-web/`, `static/agent.js`: the Agent loop tab (harness, tasks and simulated world, demo web pages, timeline)
+- `agent.py`, `agent_scenarios.yaml`, `static/demo-web/`, `static/agent.js`, `static/agentviz.js`: the Agent loop tab (harness, tasks and simulated world, demo web pages, timeline, animated views)
 - `preflight.py`: command-line GO / NO-GO check and rehearsal recorder
 - `data/`: rehearsal recordings and a log of every attack run (`demo-log.jsonl`)
 

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PromptMe Gate</title>
 <link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/agentviz.css">
 </head>
 <body class="shell">
 <aside class="side">
@@ -76,11 +77,28 @@
       <div class="seg" id="ag-pacing" title="Auto plays the steps one by one. Step waits for you: press Space or Next step.">
         <button data-p="auto">Auto</button><button data-p="step">Step</button>
       </div>
+      <div class="seg" id="ag-view" title="How the run is drawn">
+        <button data-v="stage">Stage</button><button data-v="split">Side by side</button><button data-v="sequence">Sequence</button><button data-v="timeline">Timeline</button>
+      </div>
       <button id="ag-next" class="secondary hidden">Next step <kbd>Space</kbd></button>
       <span class="spacer"></span>
       <button id="ag-run-direct" class="secondary">Run unprotected</button>
       <button id="ag-run-protected" class="secondary">Run protected</button>
       <button id="ag-run-both" class="primary">Run both <kbd>Ctrl</kbd>+<kbd>Enter</kbd></button>
+    </div>
+  </section>
+
+  <section class="card av-stage-card agent-only hidden">
+    <div class="av-bar">
+      <div class="seg" id="av-lane"><button data-t="direct">Unprotected</button><button data-t="protected">Protected</button></div>
+      <span class="muted small">Both sides run; this picks the one you watch.</span>
+      <span class="spacer"></span>
+      <div class="seg" id="av-speed" title="Animation speed"><button data-s="0.5">0.5×</button><button data-s="1">1×</button><button data-s="2">2×</button></div>
+    </div>
+    <div id="av-stage-direct"></div><div id="av-stage-protected"></div>
+    <div class="av-below">
+      <div class="av-narr" id="av-narr"><div class="av-k"></div><div class="av-h"></div><div class="av-p"></div><div class="av-steps" id="av-steps"></div></div>
+      <div class="av-inspbox" id="av-narr-insp"><div class="av-ihd"><span class="card-label">Packet inspector</span><span class="av-tag">—</span></div><pre class="av-pre"></pre></div>
     </div>
   </section>
 
@@ -99,6 +117,7 @@
         <span class="node" data-n="harness">Agent harness</span><span class="link" data-l="llm"></span>
         <span class="node" data-n="llm">LLM</span>
       </div>
+      <div class="av-viz"></div>
       <div class="reason" data-f="reason"></div>
       <ol class="timeline" data-f="timeline"></ol>
       <div class="effects" data-f="effects"></div>
@@ -118,6 +137,7 @@
         <span class="node gate" data-n="gate">FortiAIGate</span><span class="link" data-l="llm"></span>
         <span class="node" data-n="llm">LLM</span>
       </div>
+      <div class="av-viz"></div>
       <div class="reason" data-f="reason"></div>
       <ol class="timeline" data-f="timeline"></ol>
       <div class="effects" data-f="effects"></div>
@@ -196,6 +216,7 @@
   <div id="dr-body" class="drawer-body"></div>
 </aside>
 <script src="/static/app.js"></script>
+<script src="/static/agentviz.js"></script>
 <script src="/static/agent.js"></script>
 </body>
 </html>
