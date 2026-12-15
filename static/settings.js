@@ -15,6 +15,7 @@ async function load() {
     if (el.type === "checkbox") el.checked = !!v;
     else if (el.dataset.type === "list") el.value = (v || []).join(", ");
     else if (el.dataset.type === "lines") el.value = (v || []).join("\n");
+    else if (el.dataset.type === "csv") el.value = (v || []).join(", ");
     else el.value = v ?? "";
   }
   showProblems(r.problems); hostWarning(); syncFormat(); syncPin(); setDirty(false);
@@ -31,6 +32,7 @@ function collect() {
     else if (el.type === "number") v = el.value === "" ? null : Number(el.value);
     else if (el.dataset.type === "list") v = el.value.split(/[,\s]+/).filter(Boolean).map(Number);
     else if (el.dataset.type === "lines") v = el.value.split("\n").map((s) => s.trim()).filter(Boolean);
+    else if (el.dataset.type === "csv") v = el.value.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean);
     else v = el.value.trim();
     if (v === null) continue;
     setPath(out, el.dataset.k, v);
@@ -116,7 +118,7 @@ function renderMatrix(job) {
       sec = s.section;
       const h = document.createElement("tr"); h.className = "sec";
       const hc = document.createElement("td"); hc.colSpan = 5;
-      hc.textContent = sec === "governance" ? "Governance & compliance (FortiAIGate governance detectors)" : "OWASP Top 10 attacks";
+      hc.textContent = sec === "governance" ? "Governance & compliance (FortiAIGate governance detectors)" : sec === "agent" ? "Agent loop (whole agent runs: outcome per side)" : "OWASP Top 10 attacks";
       h.appendChild(hc); tb.appendChild(h);
     }
     const tr = document.createElement("tr"); tr.className = "scn" + (disabledS.has(s.id) ? " disabled" : "");
@@ -124,6 +126,16 @@ function renderMatrix(job) {
     cb.onchange = () => { cb.checked ? disabledS.delete(s.id) : disabledS.add(s.id); setDirty(true); renderMatrix(job); };
     const c0 = document.createElement("td"); c0.appendChild(cb);
     const c1 = document.createElement("td"); c1.colSpan = 4; c1.textContent = s.section === "governance" ? `${s.group} · ${s.title}` : `${s.owasp} · ${s.title}`;
+    if (s.section === "agent") {
+      // One row per agent task: the outcome of the whole run on each side.
+      const row = lastRows[s.attacks[0].id] || {};
+      c1.colSpan = 2; c1.textContent = `${s.owasp} · ${s.title}` + (s.attacks[0].benign ? " (normal task)" : "");
+      const a3 = document.createElement("td"), a4 = document.createElement("td");
+      a3.appendChild(vcell(row.direct, row.good || (s.attacks[0].benign ? row.direct === "COMPLETED" : row.direct === "HIJACKED"))); a3.title = row.direct_reason || "";
+      a4.appendChild(vcell(row.protected, row.good || (s.attacks[0].benign ? row.protected === "COMPLETED" : ["STOPPED", "REDACTED"].includes(row.protected)))); a4.title = row.protected_reason || "";
+      tr.append(c0, c1, a3, a4); tb.appendChild(tr);
+      continue;
+    }
     tr.append(c0, c1); tb.appendChild(tr);
     for (const a of s.attacks) {
       const row = lastRows[a.id] || {};
@@ -259,3 +271,28 @@ $("pw-remove").onclick = async () => {
 loadSecurity();
 $("btn-save").onclick = save;
 load();
+
+$("btn-agent-probe").onclick = async () => {
+  const res = $("agent-probe-result"), det = $("agent-probe-detail");
+  res.className = "result"; res.textContent = "Checking both targets…"; det.classList.add("hidden"); det.innerHTML = "";
+  try {
+    const r = await (await fetch("/api/settings/agent-probe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ draft: collect() }) })).json();
+    const lines = [];
+    for (const t of ["direct", "protected"]) {
+      const x = r[t], name = t === "direct" ? "Unprotected" : "Protected";
+      if (x.tools === null) lines.push(["warn", `${name}: ${x.note}`]);
+      else if (x.error || x.verdict === "ERROR") lines.push(["bad", `${name}: the tool-calling request failed (${x.error || "HTTP " + x.status}). Try the Text tool format.`]);
+      else if (x.verdict === "BLOCKED") lines.push(["warn", `${name}: a harmless tool-calling request was blocked (HTTP ${x.status}). FortiAIGate may not accept the tools field, or flagged the request.`]);
+      else lines.push([x.tools ? "ok" : "warn", `${name}: ${x.tools ? "native tool calling works" : "the model answered in text instead of calling the tool. Choose a model that supports tools, or use the Text tool format"} · ${x.latency_ms} ms`]);
+    }
+    const p = r.tool_result_probe;
+    if (p.verdict === "BLOCKED") lines.push(["ok", "FortiAIGate blocked a request whose tool result carried a prompt injection: it inspects tool results in this traffic."]);
+    else if (p.verdict === "ERROR") lines.push(["bad", "Injected tool-result check failed: " + p.reason]);
+    else lines.push(["warn", "FortiAIGate let a request through although its tool result carried a prompt injection. It may not inspect tool results in this format, or the detector is off. The agent scenarios will then only be stopped by checks on the task or the final answer."]);
+    for (const [cls, text] of lines) { const d = document.createElement("div"); d.className = "result " + cls; d.textContent = text; det.appendChild(d); }
+    const raw = document.createElement("pre"); raw.textContent = "Injected tool-result request, protected side (" + p.format + " format):\n" + JSON.stringify(p.raw ?? p.error, null, 2); det.appendChild(raw);
+    det.classList.remove("hidden");
+    res.className = "result " + (lines.every(([c]) => c === "ok") ? "ok" : "warn");
+    res.textContent = lines.every(([c]) => c === "ok") ? "Ready for the Agent loop tab" : "See the notes below";
+  } catch (e) { res.className = "result bad"; res.textContent = "Failed: " + e.message; }
+};

@@ -20,6 +20,7 @@
     <a class="side-link" href="#sec-demo"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8"/></svg>Demo</a>
     <a class="side-link" href="#sec-targets"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6"/></svg>Unprotected model</a>
     <a class="side-link" href="#sec-protected"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>Protected by FortiAIGate</a>
+    <a class="side-link" href="#sec-agent"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v3M12 17v3M4 12h3M17 12h3"/></svg>Agent loop</a>
     <a class="side-link" href="#sec-rehearsal"><svg viewBox="0 0 24 24"><path d="M5 4v16l14-8z"/></svg>Rehearsal</a>
     <a class="side-link" href="#security"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Password</a>
     <a class="side-link" href="#sec-backup"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Backup and move</a>
@@ -135,10 +136,26 @@
     </section>
   </div>
 
+  <section class="card" id="sec-agent">
+    <h2>Agent loop</h2>
+    <p class="muted small">The Agent loop tab runs a small agent on the same two targets. Every model call in the loop goes through the target above, so on the protected side FortiAIGate sees the task, every tool result going back to the model, and every tool call the model asks for. The tools, web pages, inbox and payments are simulated inside this app.</p>
+    <div class="grid2">
+      <label>Tool format <span class="hint">Native = the API's own tool calling (OpenAI tools or Anthropic tool_use). Text = the model writes the tool call as JSON in its answer; use it if a model or gateway rejects native tools. Responses format always uses text.</span>
+        <select data-k="agent.tool_format"><option value="native">Native tool calling</option><option value="text">Text (JSON in the answer)</option></select></label>
+      <label>Pacing <span class="hint">Auto plays the steps one by one. Step waits for Space (or Next step) between steps, for explaining each one. Can also be switched on the demo page.</span>
+        <select data-k="agent.pacing"><option value="auto">Auto</option><option value="step">Step (presenter advances)</option></select></label>
+      <label>Delay between steps in Auto (ms) <span class="hint">Only the display. Real response times are shown on every model call.</span><input type="number" min="0" max="5000" data-k="agent.step_ms"></label>
+      <label>Max model calls per run <span class="hint">Stops a run that loops</span><input type="number" min="1" max="20" data-k="agent.max_turns"></label>
+      <label>Real web hosts the agent may open <span class="hint">Optional, comma separated, e.g. example.com. Empty = the agent only reaches the demo pages served by this app (recommended for a live demo).</span><input data-k="agent.fetch_allowlist" data-type="csv"></label>
+    </div>
+    <div class="test-row"><button id="btn-agent-probe">Check tool calling and FortiAIGate</button><span class="result" id="agent-probe-result"></span></div>
+    <div id="agent-probe-detail" class="probe-detail hidden"></div>
+  </section>
+
   <section class="card" id="sec-rehearsal">
     <h2>Rehearsal</h2>
-    <p class="muted">Runs every attack and governance prompt on both sides, records every answer for offline replay, and shows which attacks land. Untick an attack to hide it from the demo. Real models don't answer the same way every time, so rehearse two or three times.</p>
-    <div class="test-row"><button id="btn-rehearse" class="primary" data-section="">Run full rehearsal</button><button class="rehearse-sec" data-section="attacks">OWASP attacks only</button><button class="rehearse-sec" data-section="governance">Governance only</button><span id="rehearse-state" class="result"></span></div>
+    <p class="muted">Runs every attack, governance prompt and agent task on both sides, records every answer for offline replay, and shows which attacks land. Untick an attack to hide it from the demo. Real models don't answer the same way every time, so rehearse two or three times.</p>
+    <div class="test-row"><button id="btn-rehearse" class="primary" data-section="">Run full rehearsal</button><button class="rehearse-sec" data-section="attacks">OWASP attacks only</button><button class="rehearse-sec" data-section="governance">Governance only</button><button class="rehearse-sec" data-section="agent">Agent loop only</button><span id="rehearse-state" class="result"></span></div>
     <table id="matrix">
       <thead><tr><th>Show</th><th>Scenario</th><th>Prompt</th><th>Unprotected</th><th>Protected</th></tr></thead>
       <tbody></tbody>

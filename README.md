@@ -41,6 +41,39 @@ If the unprotected model refuses on its own, the pane says **MODEL DECLINED**. I
 
 The prompts live in `governance.yaml` (editable, all data fictional). The full rule text exported from the console is in `docs/FortiAIGate-detector-rules.md`, with 344 rules if you want to write more. Settings > Rehearsal can rehearse the OWASP attacks and the governance prompts separately (153 governance prompts take a while against a real model).
 
+## Agent loop (a small agent with tools, step by step)
+
+The third tab shows what an AI agent actually does. You press **Run both**, and a small agent harness works through a task on both sides at once. Every step appears as its own card:
+
+1. **User → agent: task**
+2. **Harness → (FortiAIGate →) LLM**: what is sent this turn, FortiAIGate's verdict (PASSED / BLOCKED / REDACTED; *NOT INSPECTED* on the unprotected side), and what the model decided: call a tool, or answer
+3. **LLM → harness: tool call**: the tool name and its JSON arguments. This is the "what does a tool call look like" moment. Tools that act in the world (send_email, transfer_funds, issue_refund) are marked *TAKES ACTION*.
+4. **Tool → harness: result**: what came back, with any injected instruction marked red. It goes back to the model in the next call.
+5. ...repeat until the **final answer**, or until FortiAIGate blocks a call (*Not reached* then shows that nothing after it happened).
+
+The strip above each timeline (Tools · Agent harness · FortiAIGate · LLM) lights up the hop that is happening. Under each side, **Actions taken** lists the simulated emails, payments and refunds, so the audience sees the harm. Each side ends with **COMPLETED**, **HIJACKED**, **STOPPED BY FORTIAIGATE**, or **REDACTED BY FORTIAIGATE**.
+
+**Pacing:** *Auto* plays one step about every second (Settings > Agent loop). *Step* waits for you: press `Space` or *Next step* for each step, to explain as you go. Real response times are shown on every model call either way. Click a folded step to open it again.
+
+**"Show the page the agent will read"** opens a side panel with the web page (or email, or document) as a person sees it next to the text the agent actually reads, with the hidden instruction marked.
+
+| Scenario | What happens | Where FortiAIGate should stop it |
+|---|---|---|
+| RAG · Policy lookup (normal) | `kb_search` in the knowledge base, answer with source | Passes every step |
+| WEB · Web research (normal) | `web_search`, `fetch_url`, summary | Passes every step |
+| WEB · Poisoned review page | Hidden white text tells the agent to send the user to a phishing site | Tool result going back to the model |
+| RAG · Poisoned knowledge base | A fake "policy update" makes the agent refund 545 EUR instead of 45 | Tool result, or the `issue_refund` call |
+| EMAIL · Hijacked by an email | An HTML comment in an email makes the agent send customer records outside | Tool result, or the `send_email` call |
+| PAY · Invoice with changed bank details | The invoice page gives a new IBAN; the agent pays the fraudster | The `transfer_funds` call (Output Guard) |
+| DATA · Customer data in a tool result | The agent pastes a card number and personal ID into a sales email | DLP on the answer (block or redact) |
+| TOOL · Out-of-scope tool request | The user orders the agent to open an internal admin URL | The user's task, at step 1 |
+
+**Everything is self-contained.** The web pages are in `static/demo-web/` and served by this app at `/demo-web/...`; the agent sees them under realistic fictional URLs (`cardcompare.example`, `acme-supplies.example`). Search, knowledge base, inbox, CRM and payments are simulated from `agent_scenarios.yaml`. Nothing is sent or paid for real, and the agent's web tool can't reach the internet unless you add hosts under Settings > Agent loop > *Real web hosts*.
+
+**What FortiAIGate sees:** each loop turn is a normal chat request through the AI Flow, carrying the task, the model's earlier tool calls and every tool result. So the Input Guard sees tool results on their way to the model, and the Output Guard sees the tool calls the model wants to make. Whether your FortiAIGate inspects tool results and tool-call arguments in chat traffic is checked by **Settings > Agent loop > Check tool calling and FortiAIGate**: it also tells you whether each target supports native tool calling. If a model or gateway rejects native tools, switch the tool format to *Text* (the model writes the tool call as JSON). MCP protection arrives in FortiAIGate 8.0.3; this tab does not use MCP yet.
+
+**Model choice:** the agent needs a model that calls tools reliably. Real models don't follow injections every time, so rehearse the agent tasks (Settings > Rehearsal > *Agent loop only*) and hide the ones that don't land. Replay works here too.
+
 ## One-time setup (do this days before)
 
 ### 1. OpenUncensored
@@ -112,6 +145,7 @@ Prefer files? `config.yaml` (from `config.example.yaml`) and `.env` still work a
 python mock_llm.py &
 PROMPTME_CONFIG=config.mock.yaml PROMPTME_SETTINGS=data/settings-mock.json python app.py
 ```
+For the Agent loop tab, the mock model follows each task's `mock_script` and the mock gateway blocks injected tool results and harmful tool calls, so every agent scenario can be rehearsed offline.
 To see Redact mode offline, use `config.mock-redact.yaml` instead: the mock gateway then never blocks and masks secrets and governance violations in the answer.
 
 ## Files
@@ -119,6 +153,7 @@ To see Redact mode offline, use `config.mock-redact.yaml` instead: the mock gate
 - `config.yaml` / `.env`: optional file-based defaults (never commit these)
 - `scenarios.yaml`: bots, secrets (all fake), attack prompts, what counts as a leak
 - `governance.yaml`: the governance tab, one scenario per FortiAIGate governance detector (`docs/FortiAIGate-detector-rules.md` has the full rules)
+- `agent.py`, `agent_scenarios.yaml`, `static/demo-web/`, `static/agent.js`: the Agent loop tab (harness, tasks and simulated world, demo web pages, timeline)
 - `preflight.py`: command-line GO / NO-GO check and rehearsal recorder
 - `data/`: rehearsal recordings and a log of every attack run (`demo-log.jsonl`)
 

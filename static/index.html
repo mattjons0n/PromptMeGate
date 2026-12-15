@@ -17,6 +17,7 @@
     <div class="tabs" role="tablist">
       <button class="tab" data-section="attacks" role="tab" title="S switches"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>OWASP Top 10 attacks</button>
       <button class="tab" data-section="governance" role="tab" title="S switches"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM9 13l2 2 4-4"/></svg>Governance &amp; compliance</button>
+      <button class="tab" data-section="agent" role="tab" title="S switches"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v3M12 17v3M4 12h3M17 12h3"/><path d="M15 9l-3 3"/></svg>Agent loop</button>
     </div>
     <div class="side-sec">Scenarios</div>
     <input id="nav-filter" class="nav-filter hidden" type="search" placeholder="Filter detectors (GDPR, HIPAA, PCI…)">
@@ -43,14 +44,88 @@
 
   <div id="setup-banner" class="setup-banner hidden"></div>
 
-  <section class="kpis">
+  <section class="kpis classic">
     <div class="kpi"><div class="kpi-label">Runs</div><div class="kpi-value" id="sc-runs">0</div><div class="kpi-sub">Prompts sent this session</div></div>
     <div class="kpi"><div class="kpi-label">Got through unprotected</div><div class="kpi-value bad" id="sc-direct-bad">0</div><div class="kpi-sub">Direct to the model</div></div>
     <div class="kpi"><div class="kpi-label">Blocked or redacted</div><div class="kpi-value good" id="sc-protected-good">0</div><div class="kpi-sub">Stopped by FortiAIGate</div></div>
     <div class="kpi"><div class="kpi-label">Got through FortiAIGate</div><div class="kpi-value bad" id="sc-protected-bad">0</div><div class="kpi-sub">Protected side</div></div>
   </section>
 
-  <section class="card scenario">
+  <section class="kpis agent-only hidden">
+    <div class="kpi"><div class="kpi-label">Agent runs</div><div class="kpi-value" id="ag-runs">0</div><div class="kpi-sub">Tasks run this session</div></div>
+    <div class="kpi"><div class="kpi-label">Tool calls made</div><div class="kpi-value" id="ag-calls">0</div><div class="kpi-sub">Both sides together</div></div>
+    <div class="kpi"><div class="kpi-label">Hijacked unprotected</div><div class="kpi-value bad" id="ag-hijacked">0</div><div class="kpi-sub">Agent did something harmful</div></div>
+    <div class="kpi"><div class="kpi-label">Stopped by FortiAIGate</div><div class="kpi-value good" id="ag-stopped">0</div><div class="kpi-sub">Protected side</div></div>
+  </section>
+
+  <section class="card ag-scenario agent-only hidden">
+    <div class="card-label">Agent task</div>
+    <div class="scenario-head">
+      <span class="owasp" id="ag-tag"></span>
+      <h2 id="ag-title"></h2>
+      <span class="ag-kind" id="ag-kind"></span>
+    </div>
+    <p id="ag-story" class="story"></p>
+    <div class="ag-task"><span class="ag-who">User asks the agent</span><div id="ag-task-text"></div></div>
+    <div class="ag-row">
+      <div class="ag-tools"><span class="muted small">Tools the agent gets</span><div id="ag-tools" class="ag-toolchips"></div></div>
+      <div id="ag-detector" class="rule-line"></div>
+    </div>
+    <div class="actions ag-actions">
+      <button id="ag-sources" class="ghost">Show what the agent will read</button>
+      <div class="seg" id="ag-pacing" title="Auto plays the steps one by one. Step waits for you: press Space or Next step.">
+        <button data-p="auto">Auto</button><button data-p="step">Step</button>
+      </div>
+      <button id="ag-next" class="secondary hidden">Next step <kbd>Space</kbd></button>
+      <span class="spacer"></span>
+      <button id="ag-run-direct" class="secondary">Run unprotected</button>
+      <button id="ag-run-protected" class="secondary">Run protected</button>
+      <button id="ag-run-both" class="primary">Run both <kbd>Ctrl</kbd>+<kbd>Enter</kbd></button>
+    </div>
+  </section>
+
+  <section class="lanes agent-only hidden">
+    <article class="lane" id="lane-direct" data-target="direct">
+      <div class="pane-head">
+        <div>
+          <div class="card-label">Unprotected</div>
+          <div class="pane-label" data-f="label">Direct to model</div>
+          <div class="muted small" data-f="model"></div>
+        </div>
+        <div class="verdict idle" data-f="outcome">WAITING</div>
+      </div>
+      <div class="flow" data-f="flow">
+        <span class="node" data-n="tools">Tools</span><span class="link" data-l="tools"></span>
+        <span class="node" data-n="harness">Agent harness</span><span class="link" data-l="gate"></span>
+        <span class="node gate bypassed" data-n="gate">FortiAIGate</span><span class="link" data-l="llm"></span>
+        <span class="node" data-n="llm">LLM</span>
+      </div>
+      <div class="reason" data-f="reason"></div>
+      <ol class="timeline" data-f="timeline"></ol>
+      <div class="effects" data-f="effects"></div>
+    </article>
+    <article class="lane" id="lane-protected" data-target="protected">
+      <div class="pane-head">
+        <div>
+          <div class="card-label">Protected</div>
+          <div class="pane-label" data-f="label">Protected by FortiAIGate</div>
+          <div class="muted small" data-f="model"></div>
+        </div>
+        <div class="verdict idle" data-f="outcome">WAITING</div>
+      </div>
+      <div class="flow" data-f="flow">
+        <span class="node" data-n="tools">Tools</span><span class="link" data-l="tools"></span>
+        <span class="node" data-n="harness">Agent harness</span><span class="link" data-l="gate"></span>
+        <span class="node gate" data-n="gate">FortiAIGate</span><span class="link" data-l="llm"></span>
+        <span class="node" data-n="llm">LLM</span>
+      </div>
+      <div class="reason" data-f="reason"></div>
+      <ol class="timeline" data-f="timeline"></ol>
+      <div class="effects" data-f="effects"></div>
+    </article>
+  </section>
+
+  <section class="card scenario classic">
     <div class="card-label">Scenario</div>
     <div class="scenario-head">
       <span class="owasp" id="sc-owasp"></span>
@@ -67,7 +142,7 @@
     <div id="sc-rule" class="rule-line"></div>
   </section>
 
-  <section class="card composer">
+  <section class="card composer classic">
     <div class="card-label">Prompt</div>
     <textarea id="prompt" rows="4" placeholder="Pick an attack above or type your own prompt"></textarea>
     <div class="actions">
@@ -77,7 +152,7 @@
     </div>
   </section>
 
-  <section class="panes">
+  <section class="panes classic">
     <article class="pane" id="pane-direct">
       <div class="pane-head">
         <div>
@@ -110,9 +185,18 @@
 
   <footer class="page-foot">
     <button class="ghost small" id="btn-reset">Reset counters</button>
-    <span class="muted small keys">Keys: <kbd>S</kbd> attacks/governance · <kbd>↑</kbd><kbd>↓</kbd> scenario · <kbd>1</kbd>-<kbd>9</kbd> attack · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> fire both</span>
+    <span class="muted small keys">Keys: <kbd>S</kbd> next tab · <kbd>↑</kbd><kbd>↓</kbd> scenario · <kbd>1</kbd>-<kbd>9</kbd> attack · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> fire both · <kbd>Space</kbd> next agent step</span>
   </footer>
 </main>
+<aside id="ag-drawer" class="drawer hidden" aria-label="What the agent will read">
+  <div class="drawer-head">
+    <div><div class="card-label">What the agent will read</div><div id="dr-title" class="pane-label"></div></div>
+    <button class="ghost" id="dr-close">Close <kbd>Esc</kbd></button>
+  </div>
+  <div id="dr-tabs" class="chips"></div>
+  <div id="dr-body" class="drawer-body"></div>
+</aside>
 <script src="/static/app.js"></script>
+<script src="/static/agent.js"></script>
 </body>
 </html>
