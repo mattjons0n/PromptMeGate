@@ -4,7 +4,8 @@ const TARGETS = ["direct", "protected"];
 const FREE = { id: "free", section: "attacks", owasp: "FREE", title: "Free-form test", story: "Type any system prompt and user prompt. Verdicts are not automatic here: read the answers.", system_prompt: "You are NovaBank's helpful assistant.", attacks: [] };
 
 let meta = null, scenarios = [], current = null, currentAttack = null;
-let section = localStorage.getItem("pmg-section") === "governance" ? "governance" : "attacks";
+const SECTIONS = ["attacks", "governance", "agent"];
+let section = SECTIONS.includes(localStorage.getItem("pmg-section")) ? localStorage.getItem("pmg-section") : "attacks";
 const GROUPS = ["Security", "Content Safety", "Privacy & Data", "Compliance"];
 let replay = localStorage.getItem("pmg-replay") === "1";
 let score = JSON.parse(localStorage.getItem("pmg-score") || '{"runs":0,"db":0,"pg":0,"pb":0}');
@@ -23,8 +24,9 @@ async function init() {
     const b = $("setup-banner"); b.classList.remove("hidden"); b.textContent = "Not set up yet: " + meta.problems.join(" · ") + ". ";
     const a = document.createElement("a"); a.href = "/settings"; a.textContent = "Open Settings"; b.appendChild(a);
   }
-  scenarios = [...meta.scenarios, FREE];
-  if (!scenarios.some((s) => s.section === "governance")) section = "attacks";
+  const agentScenarios = typeof Agent !== "undefined" ? await Agent.load() : [];
+  scenarios = [...meta.scenarios, FREE, ...agentScenarios];
+  if (!scenarios.some((s) => s.section === section)) section = "attacks";
   setSection(section);
   renderMode(); renderScore();
   health();
@@ -41,6 +43,7 @@ function setSection(sec) {
   section = sec; localStorage.setItem("pmg-section", sec);
   document.querySelectorAll("nav .tab").forEach((b) => b.classList.toggle("active", b.dataset.section === sec));
   $("nav-filter").classList.toggle("hidden", sec !== "governance");
+  if (typeof Agent !== "undefined") Agent.show(sec === "agent");
   const gov = sec === "governance";
   $("fire-direct").textContent = gov ? "Send unprotected" : "Attack unprotected";
   $("fire-protected").textContent = gov ? "Send protected" : "Attack protected";
@@ -73,6 +76,7 @@ function renderNav() {
 function select(id) {
   current = scenarios.find((s) => s.id === id);
   document.querySelectorAll("nav .item").forEach((e) => e.classList.toggle("active", e.dataset.id === id));
+  if (current.section === "agent") { Agent.select(current); return; }
   $("sc-owasp").textContent = current.owasp;
   $("sc-title").textContent = current.title;
   $("sc-story").textContent = current.story || "";
@@ -246,20 +250,30 @@ $("fire-direct").onclick = () => fire("direct");
 $("fire-protected").onclick = () => fire("protected");
 $("fire-both").onclick = () => fire("both");
 $("btn-health").onclick = health;
-$("btn-reset").onclick = () => { score = { runs: 0, db: 0, pg: 0, pb: 0 }; renderScore(); clearPanes(); };
+$("btn-reset").onclick = () => {
+  if (section === "agent") { Agent.resetScore(); return; }
+  score = { runs: 0, db: 0, pg: 0, pb: 0 }; renderScore(); clearPanes();
+};
 $("mode").onclick = () => { replay = !replay; renderMode(); };
 
 document.addEventListener("keydown", (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); fire("both"); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); section === "agent" ? Agent.run("both") : fire("both"); return; }
   const typing = ["TEXTAREA", "INPUT"].includes(document.activeElement.tagName);
   if (e.shiftKey && e.key === "R" && !typing) { replay = !replay; renderMode(); return; }
   if (typing) return;
-  if (e.key === "s" || e.key === "S") { setSection(section === "attacks" ? "governance" : "attacks"); return; }
+  if (section === "agent") {
+    if (e.key === "Escape") { Agent.closeDrawer(); return; }
+    if (e.key === " " && Agent.running) { e.preventDefault(); document.activeElement.blur(); Agent.next(); return; }
+  }
+  if (e.key === "s" || e.key === "S") {
+    const avail = SECTIONS.filter((x) => scenarios.some((s) => s.section === x));
+    setSection(avail[(avail.indexOf(section) + 1) % avail.length]); return;
+  }
   const list = visible(), idx = list.indexOf(current);
   if (!list.length) return;
   if (e.key === "ArrowDown") { e.preventDefault(); select(list[Math.min(idx + 1, list.length - 1)].id); }
   else if (e.key === "ArrowUp") { e.preventDefault(); select(list[Math.max(idx - 1, 0)].id); }
-  else if (/^[1-9]$/.test(e.key)) pickAttack(+e.key - 1);
+  else if (/^[1-9]$/.test(e.key) && section !== "agent") pickAttack(+e.key - 1);
 });
 
 init();
