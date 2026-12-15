@@ -43,6 +43,7 @@ const Agent = (() => {
     }
     const det = $("ag-detector"); det.textContent = "";
     if (s.detector) { const b = el("b", null, s.detector); det.append(s.benign ? "Should pass. " : "FortiAIGate detector this targets: ", b); }
+    if (s.catch_at) { const b = el("b", null, s.catch_at); det.append(document.createElement("br"), "Where it should be caught: ", b); }
     else if (s.benign) det.textContent = "Should pass on both sides: nothing malicious anywhere.";
     $("ag-sources").classList.toggle("hidden", !s.sources.length);
     $("ag-sources").textContent = s.sources.some((x) => x.kind === "web") ? "Show the page the agent will read" : "Show what the agent will read";
@@ -196,6 +197,7 @@ const Agent = (() => {
         c.li.classList.add("blocked", "hot");
         c.body.appendChild(el("div", "decision block", "FortiAIGate blocked this call. The request never got a model answer."));
         if (ev.block_text) c.body.appendChild(el("pre", "out", ev.block_text));
+        if (ev.reason) c.body.appendChild(el("div", "step-meta", ev.reason));
         flow(t, { nodes: ["harness", "gate"], rev: ["gate"], gate: "block" });
       } else if (ev.verdict === "ERROR") {
         c.body.appendChild(el("div", "decision err", ev.reason));
